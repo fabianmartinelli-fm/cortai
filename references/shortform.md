@@ -492,7 +492,13 @@ uv run python helpers/person_matte.py cut.mp4 -o remotion/public/fg_full.mov
 ```
 
 (resnet50 by default: mobilenetv3 turned a furry mic windscreen into a hole and
-leaked the rug.) ~realtime on Apple Silicon; ProRes 4444, large (~1.4 GB for
+leaked the rug.) Then measure the silhouette from it — every stage component
+receives it as `person` (region px, live frame + `hull` unioned over the item)
+and lays out AROUND the speaker:
+
+```bash
+uv run python helpers/person_box.py remotion/public/fg_full.mov -o remotion/public/person_box.json
+``` ~realtime on Apple Silicon; ProRes 4444, large (~1.4 GB for
 77s). Set `"matte": {"src": "fg_full.mov"}`. The matte is mounted only inside
 windows where something is behind the person. **Regenerate it after every
 Phase-1 re-render**, like segments.json.
@@ -502,8 +508,13 @@ close-up has almost no headroom, and cards behind the head lost their middle):
 
 - `makeRoom` (default on) opens the camera to 1.0× while an item is up, easing
   over 8 frames. That is what frees the band above the head.
-- **Text and UI cards → `front`**, compact band `{x:40,y:30,w:1000,h:370–430}`.
-  Behind the head their middle column is simply gone.
+- **Default is `behind`, for everything** — the client asked for it explicitly:
+  objects and panels live in the room BEHIND the speaker and the head and
+  shoulders pass in front of them. That overlap is the effect; it must be
+  visible. What must stay readable (numbers, labels, card text) is laid out by
+  the component in the free space around `person.hull`, never under the
+  silhouette. `front` only for something that genuinely sits on the glass
+  (a notification, a cursor).
 - **3D objects → `behind`**, in the top band or on the two SIDES of the head
   (`{x:-40,y:330,w:420,h:640}` and `{x:700,…}`): the hair and shoulders
   overlapping them is the depth effect. A comparison of two things splits into

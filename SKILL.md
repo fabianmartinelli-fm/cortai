@@ -449,6 +449,17 @@ starts sounding like a different microphone.
 
 ---
 
+## Delegating work to subagents — which model
+
+Anything that CREATES or improves what the viewer sees — stage components (3D,
+infographics, interface mockups), their layout around the speaker, scene
+direction, headline copy — runs on **Opus**: visual judgment is the product,
+and a weaker model's objects were rejected in production (placed over and above
+the host instead of behind him). **Sonnet** only for mechanical work from a
+finished spec (wiring, renames, helpers with a clear contract, running checks);
+**Haiku** for converting assets and batch checks. Pass `model` explicitly on
+every delegation and state the plan with a cost estimate first.
+
 # PHASE 2 — read the track reference (after the gate)
 
 The cut is approved and the user picked the style in the UI (`preview_style.json`)
