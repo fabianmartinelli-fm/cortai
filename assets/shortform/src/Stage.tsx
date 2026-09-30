@@ -4,9 +4,13 @@
  *   base video (cut.mp4, dynamic camera)
  *   └ scene background   `scenes[].bg`       replaces the room behind the person
  *     └ "behind" items   `stage[]` depth:"behind"   3D / infographics / UI
- *       └ person matte   `matte.src`          the person redrawn on top
- *         └ scene look   `scenes[].look`      documentary, cool… on the whole picture
- *           └ "front" items `stage[]` depth:"front"
+ *       └ hero words     `captions.hero[]`   big lettering behind the head
+ *         └ person matte `matte.src`          the person redrawn on top
+ *           └ scene look `scenes[].look`      documentary, cool… on the whole picture
+ *             └ rim light `stage[].light`     the item lights the speaker's edge
+ *               └ "front" items `stage[]` depth:"front"
+ *                 └ light sweep `stage[].lightSweep`
+ * `stage[].enter` wraps an item in a transition (zoomThrough · whip · maskReveal).
  *
  * The person matte (person_matte.py over the WHOLE cut, frame 0 = cut frame 0)
  * is only mounted where something sits behind the person, so a plain stretch
@@ -24,11 +28,12 @@
 import React from 'react';
 import {AbsoluteFill, Img, OffthreadVideo, Sequence, staticFile, interpolate, Easing, useCurrentFrame, useVideoConfig} from 'remotion';
 import editData from '../public/edit-data.json';
-import {DynamicVideo, cameraAt} from './Main';
+import {DynamicVideo, cameraAt, Sfx} from './Main';
 import personData from '../public/person_box.json';
 import {THREE_COMPONENTS} from './stage/three';
 import {INFO_COMPONENTS} from './stage/info';
 import {UI_COMPONENTS} from './stage/ui';
+import {HEROES} from './heroWords';
 
 // OffthreadVideo draws the cut one composition frame late (see CustomGraphics
 // VIDEO_LAG). Stage timings follow the picture, so they carry the same lag.
@@ -45,6 +50,15 @@ export type StageItem = {
   // box in the 1080×1920 frame the component draws into (default: upper band)
   region?: Region;
   props?: Record<string, unknown>;
+  // the item LIGHTS the speaker: accent rim on his edge facing the item.
+  // rim: true | 0…1 strength (default 0.22 for behind 3D items, off otherwise)
+  // side: where the light comes from when the region centre does not say it
+  // (full-width regions centre on the frame → light from above)
+  light?: {rim?: boolean | number; color?: string; side?: 'left' | 'right' | 'top'};
+  // one diagonal soft light sweep across the frame at `at` (seconds) — reveals
+  lightSweep?: {at: number};
+  // wrapper transition over the component's own entry (default "pop" = none)
+  enter?: 'pop' | 'zoomThrough' | 'whip' | 'maskReveal';
 };
 
 // Where the speaker is RIGHT NOW, in the item's region coordinates (px): the
@@ -101,6 +115,23 @@ const SD = editData as unknown as StageData;
 export const ACCENT: string = SD.captions?.accent ?? SD.hook?.accent ?? '#ff5200';
 
 const DEFAULT_REGION: Region = {x: 60, y: 150, w: 960, h: 760};
+
+// captions.hero → behind items of the ui `heroWord` (drawn after the other behind
+// items, redrawn under the person matte like them)
+const ITEMS: StageItem[] = [
+  ...(SD.stage ?? []),
+  ...HEROES.map(
+    (h): StageItem => ({
+      kind: 'ui',
+      component: 'heroWord',
+      start: h.start,
+      end: h.end,
+      depth: 'behind',
+      region: {x: 0, y: 0, w: 1080, h: 1150},
+      props: {text: h.text, style: h.style, accent: h.accent},
+    }),
+  ),
+];
 
 const REGISTRY: Record<StageItem['kind'], Record<string, React.FC<StageComponentProps>>> = {
   '3d': THREE_COMPONENTS,
@@ -351,7 +382,53 @@ export function personHull(from: number, total: number, region: Region, width: n
 }
 
 // ---------- stage items ---------------------------------------------------------------
-const ItemHost: React.FC<{item: StageItem; total: number; from: number}> = ({item, total, from}) => {
+// ---------- enter transitions (wrapper over the component's own entry) -----------------
+const ENTER_FRAMES = {zoomThrough: 12, whip: 10, maskReveal: 16};
+const outExpo = Easing.bezier(0.16, 1, 0.3, 1);
+
+// A stable wrapper (never unmounts at the end of the entry: a remount would
+// restart a 3D canvas), identity once the entry is over.
+const EnterWrap: React.FC<{kind: keyof typeof ENTER_FRAMES; region: Region; id: string; children: React.ReactNode}> = ({kind, region, id, children}) => {
+  const f = useCurrentFrame();
+  const {width, height} = useVideoConfig();
+  // a reveal wants a visible travel (ease in-out); the flights snap (expo out)
+  const p = interpolate(f, [0, ENTER_FRAMES[kind]], [0, 1], {...clampOpt, easing: kind === 'maskReveal' ? Easing.inOut(Easing.cubic) : outExpo});
+  const ox = region.x + region.w / 2;
+  const oy = region.y + region.h / 2;
+  let style: React.CSSProperties = {};
+  let hBlur = 0;
+  if (p < 1) {
+    if (kind === 'zoomThrough') {
+      // flies in from the lens: big, blurred by its own speed
+      style = {transform: `scale(${2.3 - 1.3 * p})`, transformOrigin: `${ox}px ${oy}px`, filter: `blur(${(22 * (1 - p)).toFixed(2)}px)`, opacity: clamp01(p * 2.5)};
+    } else if (kind === 'whip') {
+      // fast slide from the right with a horizontal-only blur (SVG filter below)
+      hBlur = 48 * (1 - p);
+      style = {transform: `translateX(${(1 - p) * width * 0.9}px) skewX(${-10 * (1 - p)}deg)`, transformOrigin: `${ox}px ${oy}px`, filter: hBlur > 0.3 ? `url(#${id})` : undefined, opacity: clamp01(p * 3)};
+    } else {
+      // circular reveal, soft edge, from the upper quarter of the region: its
+      // centre is usually behind the head, where the opening would be hidden
+      const ry = region.y + region.h * 0.25;
+      const r = p * Math.hypot(width, height);
+      const m = `radial-gradient(circle at ${ox}px ${ry}px, #000 ${Math.max(0, r - 90)}px, transparent ${r}px)`;
+      style = {WebkitMaskImage: m, maskImage: m};
+    }
+  }
+  return (
+    <>
+      {kind === 'whip' ? (
+        <svg width={0} height={0} style={{position: 'absolute'}}>
+          <filter id={id} x="-20%" y="0%" width="140%" height="100%">
+            <feGaussianBlur stdDeviation={`${hBlur.toFixed(2)} 0`} />
+          </filter>
+        </svg>
+      ) : null}
+      <AbsoluteFill style={style}>{children}</AbsoluteFill>
+    </>
+  );
+};
+
+const ItemHost: React.FC<{item: StageItem; total: number; from: number; id: string}> = ({item, total, from, id}) => {
   const {fps, width, height} = useVideoConfig();
   const f = useCurrentFrame();
   const C = REGISTRY[item.kind]?.[item.component];
@@ -361,24 +438,152 @@ const ItemHost: React.FC<{item: StageItem; total: number; from: number}> = ({ite
   const hull = React.useMemo(() => personHull(from, total, region, width, height, fps), [from, total, region, width, height, fps]);
   const now = personAt(f + from, region, width, height, fps);
   const person = now ? {...now, hull: hull ?? undefined} : null;
-  return <C total={total} fps={fps} cueFrame={cueFrame} region={region} accent={ACCENT} props={item.props ?? {}} person={person} />;
+  const body = <C total={total} fps={fps} cueFrame={cueFrame} region={region} accent={ACCENT} props={item.props ?? {}} person={person} />;
+  const enter = item.enter ?? 'pop';
+  if (enter === 'pop' || !(enter in ENTER_FRAMES)) return body;
+  return (
+    <EnterWrap kind={enter} region={region} id={`enter-${id}`}>
+      {body}
+    </EnterWrap>
+  );
 };
 
 const Items: React.FC<{depth: 'behind' | 'front'}> = ({depth}) => {
   const {fps} = useVideoConfig();
   return (
     <>
-      {(SD.stage ?? [])
-        .filter((it) => (it.depth ?? 'front') === depth)
-        .map((it, i) => {
-          const from = Math.round(it.start * fps) + LAG;
-          const total = Math.max(1, Math.round((it.end - it.start) * fps));
-          return (
-            <Sequence key={`${depth}${i}`} from={from} durationInFrames={total} layout="none">
-              <ItemHost item={it} total={total} from={from} />
-            </Sequence>
-          );
-        })}
+      {ITEMS.filter((it) => (it.depth ?? 'front') === depth).map((it, i) => {
+        const from = Math.round(it.start * fps) + LAG;
+        const total = Math.max(1, Math.round((it.end - it.start) * fps));
+        return (
+          <Sequence key={`${depth}${i}`} from={from} durationInFrames={total} layout="none">
+            <ItemHost item={it} total={total} from={from} id={`${depth}${i}`} />
+          </Sequence>
+        );
+      })}
+    </>
+  );
+};
+
+// ---------- light: the item lights the speaker --------------------------------------
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const RIM_DEFAULT = 0.22;
+const RIM_MAX = 0.35;
+const rimOf = (it: StageItem): number => {
+  const r = it.light?.rim;
+  if (r === false) return 0;
+  if (r === true) return RIM_DEFAULT;
+  if (typeof r === 'number') return clamp01(r);
+  return it.kind === '3d' && (it.depth ?? 'front') === 'behind' ? RIM_DEFAULT : 0;
+};
+
+// Rim light: the matte (same camera) through an SVG filter that keeps only the
+// silhouette's edge band FACING the item (silhouette minus itself shifted away
+// from the light), softened, kept inside the body plus a faint outer spill,
+// painted in the accent and screened over the picture. Mounted only for the
+// item's window — the matte decode it adds is bounded by the item.
+const RimLight: React.FC<{item: StageItem; total: number; from: number; id: string}> = ({item, total, from, id}) => {
+  const f = useCurrentFrame();
+  const {fps, width, height} = useVideoConfig();
+  const region = item.region ?? DEFAULT_REGION;
+  const side = item.light?.side;
+  const dir = React.useMemo(() => {
+    if (side) return side === 'left' ? {x: 0.85, y: 0.53} : side === 'right' ? {x: -0.85, y: 0.53} : {x: 0, y: 1};
+    // light comes FROM the item's region centre TOWARD the person's box centre
+    const p = personAt(from + Math.min(total - 1, 10), {x: 0, y: 0, w: width, h: height}, width, height, fps);
+    if (!p) return {x: 0, y: 1};
+    const dx = p.box.x + p.box.w / 2 - (region.x + region.w / 2);
+    const dy = p.box.y + p.box.h / 2 - (region.y + region.h / 2);
+    const l = Math.hypot(dx, dy);
+    return l < 1 ? {x: 0, y: 1} : {x: dx / l, y: dy / l};
+  }, [side, from, total, region, width, height, fps]);
+  const env = Math.min(
+    interpolate(f, [0, 12], [0, 1], {...clampOpt, easing: Easing.out(Easing.cubic)}),
+    interpolate(f, [total - 10, total], [1, 0], {...clampOpt, easing: Easing.in(Easing.cubic)}),
+  );
+  const D = 14;
+  const color = item.light?.color ?? ACCENT;
+  return (
+    <>
+      <svg width={0} height={0} style={{position: 'absolute'}}>
+        <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+          <feOffset in="SourceAlpha" dx={(dir.x * D).toFixed(2)} dy={(dir.y * D).toFixed(2)} result="shift" />
+          <feComposite in="SourceAlpha" in2="shift" operator="out" result="edge" />
+          <feGaussianBlur in="edge" stdDeviation="4" result="soft" />
+          <feComposite in="soft" in2="SourceAlpha" operator="in" result="inner" />
+          <feGaussianBlur in="edge" stdDeviation="16" result="spill" />
+          <feComponentTransfer in="spill" result="spillA">
+            <feFuncA type="linear" slope="0.55" />
+          </feComponentTransfer>
+          <feMerge result="glow">
+            <feMergeNode in="spillA" />
+            <feMergeNode in="inner" />
+            <feMergeNode in="inner" />
+          </feMerge>
+          <feFlood floodColor={color} />
+          <feComposite in2="glow" operator="in" />
+        </filter>
+      </svg>
+      <AbsoluteFill style={{filter: `url(#${id})`, mixBlendMode: 'screen', opacity: Math.min(RIM_MAX, rimOf(item)) * env}}>
+        <DynamicVideo src={SD.matte!.src} frameOffset={from} startFrom={from} transparent />
+      </AbsoluteFill>
+    </>
+  );
+};
+
+const RimLights: React.FC = () => {
+  const {fps} = useVideoConfig();
+  if (!SD.matte) return null;
+  return (
+    <>
+      {ITEMS.map((it, i) => {
+        if (rimOf(it) <= 0) return null;
+        const from = Math.round(it.start * fps) + LAG;
+        const total = Math.max(1, Math.round((it.end - it.start) * fps));
+        return (
+          <Sequence key={`rim${i}`} from={from} durationInFrames={total} layout="none">
+            <RimLight item={it} total={total} from={from} id={`rim${i}`} />
+          </Sequence>
+        );
+      })}
+    </>
+  );
+};
+
+// Light sweep: one soft diagonal band crossing the frame (additive), for reveals.
+const SWEEP_FRAMES = 14;
+const Sweep: React.FC = () => {
+  const f = useCurrentFrame();
+  const {width, height} = useVideoConfig();
+  const p = interpolate(f, [0, SWEEP_FRAMES], [0, 1], {...clampOpt, easing: Easing.inOut(Easing.sin)});
+  const band = width * 0.55;
+  return (
+    <AbsoluteFill style={{overflow: 'hidden', pointerEvents: 'none', mixBlendMode: 'plus-lighter', opacity: Math.sin(Math.PI * p)}}>
+      <div
+        style={{
+          position: 'absolute',
+          top: -height * 0.25,
+          height: height * 1.5,
+          width: band,
+          left: -band + p * (width + 2 * band) - band / 2,
+          transform: 'rotate(22deg)',
+          background: `linear-gradient(90deg, transparent 0%, rgba(255,240,226,0.14) 30%, rgba(255,252,248,0.55) 50%, rgba(255,240,226,0.14) 70%, transparent 100%)`,
+          filter: 'blur(14px)',
+        }}
+      />
+    </AbsoluteFill>
+  );
+};
+
+const Sweeps: React.FC = () => {
+  const {fps} = useVideoConfig();
+  return (
+    <>
+      {ITEMS.filter((it) => it.lightSweep).map((it, i) => (
+        <Sequence key={`sw${i}`} from={Math.round(it.lightSweep!.at * fps) + LAG} durationInFrames={SWEEP_FRAMES} layout="none">
+          <Sweep />
+        </Sequence>
+      ))}
     </>
   );
 };
@@ -387,7 +592,7 @@ const Items: React.FC<{depth: 'behind' | 'front'}> = ({depth}) => {
 function matteWindows(fps: number): [number, number][] {
   const w: [number, number][] = [];
   for (const s of SD.scenes ?? []) if (s.bg) w.push([Math.round(s.start * fps) + LAG, Math.round(s.end * fps) + LAG]);
-  for (const it of SD.stage ?? []) if ((it.depth ?? 'front') === 'behind') w.push([Math.round(it.start * fps) + LAG, Math.round(it.end * fps) + LAG]);
+  for (const it of ITEMS) if ((it.depth ?? 'front') === 'behind') w.push([Math.round(it.start * fps) + LAG, Math.round(it.end * fps) + LAG]);
   w.sort((a, b) => a[0] - b[0]);
   const merged: [number, number][] = [];
   for (const [a, b] of w) {
@@ -414,6 +619,32 @@ const LookLayer: React.FC<{children: React.ReactNode}> = ({children}) => {
       {grainy ? <Grain opacity={0.22 * p} /> : null}
       {grainy ? <Vignette strength={0.55 * p} /> : null}
     </AbsoluteFill>
+  );
+};
+
+// Designed sound per item: `stage[].sfx: [{src, at, volume?}]` — `at` absolute
+// seconds (the transient's frame; a riser ENDS on `at`, so it is started its own
+// length earlier), `src` a file in public/sfx/. Mixed by Remotion, so the
+// delivery must keep Remotion's audio (measured constant offset).
+type ItemSfx = {src: string; at: number; volume?: number; lead?: number};
+const SfxLayer: React.FC = () => {
+  const {fps} = useVideoConfig();
+  const all: ItemSfx[] = [];
+  for (const it of (SD.stage ?? []) as (StageItem & {sfx?: ItemSfx[] | string})[]) {
+    if (Array.isArray(it.sfx)) all.push(...it.sfx);
+  }
+  return (
+    <>
+      {all.map((x, i) => {
+        const lead = x.lead ?? (x.src.startsWith('riser') ? 1.2 : 0);
+        const from = Math.max(0, Math.round((x.at - lead) * fps) + LAG);
+        return (
+          <Sequence key={`sfx${i}`} from={from} durationInFrames={Math.round(3 * fps)} layout="none">
+            <Sfx src={x.src} volume={x.volume ?? 0.3} />
+          </Sequence>
+        );
+      })}
+    </>
   );
 };
 
@@ -445,7 +676,11 @@ export const Stage: React.FC = () => {
   return (
     <>
       <LookLayer>{picture}</LookLayer>
+      {/* after the look: a documentary grade must not bleach the accent light */}
+      <RimLights />
+      <SfxLayer />
       <Items depth="front" />
+      <Sweeps />
     </>
   );
 };

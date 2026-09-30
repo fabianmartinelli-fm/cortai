@@ -29,6 +29,7 @@ import {loadFont as loadPlayfair} from '@remotion/google-fonts/PlayfairDisplay';
 import cues from '../public/caption-cues.json';
 import editData from '../public/edit-data.json';
 import {PencilOutline} from './PencilOutline';
+import {heroHides} from './heroWords';
 
 const poppins = loadPoppins('normal', {weights: ['400', '700', '800', '900']});
 loadPoppins('italic', {weights: ['700', '900']});
@@ -270,6 +271,8 @@ export const StackedCaptions: React.FC = () => {
         const end = Math.round((cue.endMs / 1000) * fps);
         const dur = Math.max(2, Math.min(end, durationInFrames) - from);
         if (dur <= 0) return null;
+        // a hero word (captions.hero) already shows this cue big behind the head
+        if (heroHides(cue.startMs, cue.endMs, cue.lines.flat().map((w) => w.text))) return null;
         const isSolo = cue.preset === 'SOLO_BIG' || cue.preset === 'SOLO_OUTLINE';
         const isCircled = cue.preset === 'SOLO_OUTLINE';
         return (

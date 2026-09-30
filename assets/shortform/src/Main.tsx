@@ -35,6 +35,8 @@ import {Stage} from './Stage';
 import {StackedCaptions} from './StackedCaptions';
 import {ScatterCaptions} from './ScatterCaptions';
 import {SimpleCaptions, SIMPLE_VARIANTS} from './SimpleCaptions';
+import {HEROES, heroHides} from './heroWords';
+import type {Hero} from './heroWords';
 
 const {fontFamily} = loadFont('normal', {weights: ['400', '600', '900']});
 
@@ -92,6 +94,9 @@ export type EditData = {
     stackedOffsetY?: number;
     fontScale?: number;
     sfx?: {enabled?: boolean; clickVolume?: number; scratchVolume?: number};
+    // words shown BIG behind the head (Stage → ui `heroWord`); the caption skips
+    // any cue mostly inside a hero window that shares one of its words
+    hero?: Hero[];
   };
   inserts: Insert[];
   behind: Behind[];
@@ -111,8 +116,24 @@ export const Sfx: React.FC<{src: string; volume?: number}> = ({src, volume = 0.0
 // ============ DYNAMIC CAMERA (hard zoom on cuts + push-in + eye tracking) ======
 // 0…1: how far the camera is opened for a stage item (`stage[].makeRoom`,
 // default true). Eases over 8 frames at both ends; +1 = OffthreadVideo lag.
-type RoomItem = {start: number; end: number; makeRoom?: boolean};
-const ROOM_ITEMS = ((editData as {stage?: RoomItem[]}).stage ?? []).filter((it) => it.makeRoom !== false);
+type RoomItem = {start: number; end: number; makeRoom?: boolean; enter?: string};
+const STAGE_ITEMS = (editData as {stage?: RoomItem[]}).stage ?? [];
+// hero words (captions.hero) sit in the same band above the head: they open it too
+const ROOM_ITEMS = [...STAGE_ITEMS, ...HEROES].filter((it) => it.makeRoom !== false);
+// `enter: "zoomThrough"` items push the whole picture in a touch as they fly past
+const PUSH_ITEMS = STAGE_ITEMS.filter((it) => it.enter === 'zoomThrough');
+function pushFactor(frame: number, fps: number): number {
+  let k = 0;
+  for (const it of PUSH_ITEMS) {
+    const a = Math.round(it.start * fps) + 1;
+    const v =
+      frame < a + 5
+        ? interpolate(frame, [a - 3, a + 5], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic)})
+        : interpolate(frame, [a + 5, a + 22], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.sin)});
+    k = Math.max(k, v);
+  }
+  return k;
+}
 function roomFactor(frame: number, fps: number): number {
   let r = 0;
   for (const it of ROOM_ITEMS) {
@@ -166,6 +187,14 @@ export function cameraAt(frame: number, width: number, height: number, fps: numb
       S = S + (1 - S) * room;
       tx *= 1 - room;
       ty *= 1 - room;
+    }
+
+    // zoomThrough push: scale about the frame centre (never reveals an edge, z ≥ 1)
+    const z = 1 + 0.05 * pushFactor(frame, fps);
+    if (z > 1) {
+      tx = width / 2 - (width / 2 - tx) * z;
+      ty = height / 2 - (height / 2 - ty) * z;
+      S *= z;
     }
   }
 
@@ -351,6 +380,7 @@ const Karaoke: React.FC = () => {
         const nextFrom =
           i + 1 < LINES.length ? Math.round((LINES[i + 1][0].startMs / 1000) * fps) : durationInFrames;
         const duration = Math.max(1, nextFrom - from);
+        if (heroHides(line[0].startMs, line[line.length - 1].endMs, line.map((w) => w.text))) return null;
         const lineText = line.map((w) => cleanW(w.text)).join(' ');
         const {width} = measureText({
           text: lineText,

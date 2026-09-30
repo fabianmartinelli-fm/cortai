@@ -22,6 +22,7 @@ import {loadFont as loadInter} from '@remotion/google-fonts/Inter';
 import {measureText} from '@remotion/layout-utils';
 import captions from '../public/captions.json';
 import editData from '../public/edit-data.json';
+import {heroHides} from './heroWords';
 
 const POPPINS = loadPoppins('normal', {weights: ['600']}).fontFamily;
 const BASKERVILLE = loadBaskerville('normal', {weights: ['700']}).fontFamily;
@@ -159,6 +160,8 @@ export const SimpleCaptions: React.FC<{variant: string}> = ({variant}) => {
     ? Math.round((next[0].startMs / 1000) * fps)
     : Math.min(durationInFrames, Math.round((cues[idx][cues[idx].length - 1].endMs / 1000) * fps) + fps);
   if (frame >= end) return null;
+  const cw = cues[idx];
+  if (heroHides(cw[0].startMs, cw[cw.length - 1].endMs, cw.map((w) => w.text))) return null;
 
   const lines = splitTwo(cues[idx], V);
   return (

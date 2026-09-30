@@ -27,6 +27,7 @@ import {loadFont} from '@remotion/google-fonts/Lora';
 import {measureText} from '@remotion/layout-utils';
 import captions from '../public/captions.json';
 import editData from '../public/edit-data.json';
+import {heroHides} from './heroWords';
 
 const {fontFamily} = loadFont('normal', {weights: ['400', '600']});
 loadFont('italic', {weights: ['400', '600']});
@@ -239,5 +240,7 @@ export const ScatterCaptions: React.FC = () => {
     ? Math.round((next.startMs / 1000) * fps)
     : Math.min(durationInFrames, Math.round((CUES[idx].endMs / 1000) * fps) + fps);
   if (frame >= endFrame) return null;
+  const c = CUES[idx];
+  if (heroHides(c.startMs, c.endMs, c.lines.flat().map((w) => w.text))) return null;
   return <CueView cue={CUES[idx]} endFrame={endFrame} />;
 };

@@ -168,7 +168,11 @@ use each resource is in `references/shortform.md` → "Stage". Any render with a
             "look": "documentary", "transition": "dissolve", "transitionFrames": 12}],
 "stage":  [{"kind": "3d", "component": "bars", "start": 18.66, "end": 25.9,
             "depth": "behind", "region": {"x": -40, "y": 330, "w": 420, "h": 640},
-            "makeRoom": true, "props": {…}}],
+            "makeRoom": true, "props": {…},
+            "enter": "whip", "light": {"rim": 0.25, "side": "left"},
+            "lightSweep": {"at": 18.7}}],
+"captions": {…, "hero": [{"text": "5×", "start": 24.45, "end": 25.9,
+                          "style": "impact", "accent": true}]},
 "sceneTexts": [{"text": "O Astra custa 5 vezes mais", "start": 23.94, "end": 27.3,
                 "accent": "5 vezes mais", "top": 250}],
 "hookScrim": {"end": 4.0, "opacity": 0.6}
@@ -193,9 +197,32 @@ use each resource is in `references/shortform.md` → "Stage". Any render with a
   Default: `depth: "behind"`, region `{x:0,y:0,w:1080,h:1200}` for `3d`,
   `{x:0,y:0,w:1080,h:1150}` for `info`/`ui` (text stays above the caption band).
   Add `debug: true` to a 3D item's props to draw the layout boxes.
+- **`stage[].enter`**: `pop` (default: only the component's own entry) ·
+  `zoomThrough` (flies in from the lens with speed blur, the picture pushes
+  5%) · `whip` (fast slide from the right, horizontal blur) · `maskReveal`
+  (soft iris from the region's upper quarter). A wrapper over the component's
+  own entry: pair it with an item that shows something at its first frames
+  (a panel); on an item whose content enters later, the transition is invisible.
+- **`stage[].light`** `{rim?: true | 0…1, color?, side?: "left"|"right"|"top"}`:
+  accent rim on the speaker's edge facing the item (screened, opacity ≤ 0.35).
+  Default `rim` 0.22 for `behind` 3D items, off otherwise; `rim: false` turns it
+  off. Direction = region centre → person box (full-width regions light from
+  above); `side` overrides. Costs a second matte decode during the item only.
+- **`stage[].lightSweep`** `{at}`: one soft diagonal light band across the frame
+  (additive, 14 frames), for reveals.
+- **`captions.hero[]`** `{text, start, end, style?: "impact"|"serif"|"outline",
+  accent?: bool, makeRoom?}`: the word BIG, high, BEHIND the head (ui
+  `heroWord`, sized to the band above the head; the hair covers at most the
+  bottom 25% of the glyphs). Impact/outline = Poppins 900 uppercase, serif =
+  Playfair italic. The caption drops any cue that is >50% inside the window
+  and shares a word with `text` (accents/punctuation ignored: "5×" matches
+  "5"). Opens the camera like a stage item. Keep the window clear of stage
+  items in the upper band — they share it.
 - **`sceneTexts[]`** (legacy, drawn in front): prefer the `sceneText` ui
   component in `stage[]`, which sits behind the speaker.
 - **`hookScrim`**: darkening behind the headline, on from frame 0 (the cover).
+
+- **`stage[].sfx`**: `[{src, at, volume?, lead?}]` — designed sounds for the item, `at` absolute (a `riser` starts 1.2s before `at` and lands on it). Mixed by Remotion, so the delivery keeps Remotion's audio. Tag `impactAt` on the item so `helpers/duck_mix.py` dips the soundtrack there.
 
 ### Components
 
@@ -232,6 +259,7 @@ use each resource is in `references/shortform.md` → "Stage". Any render with a
 | `phone` | `{src, at, tilt?, startFrom?}` (image or video in public/) |
 | `badge` | `{text, logoSrc?, at, icon?}` — logo on a light plate, never recoloured |
 | `sceneText` | `{text, accent?, at?}` — the user's on-screen line as a card rising from behind the head |
+| `heroWord` | `{text, style?: 'impact'\|'serif'\|'outline', accent?: bool, tilt?: bool}` — mounted by `captions.hero`, rarely by hand |
 
 Build or tune a component in isolation with the `StagePlayground`
 composition (`--props='{"items":[…]}'`, see `src/stage/Playground.tsx`).
