@@ -122,6 +122,14 @@ def style_digest(p: Path) -> str:
                    f' · onde: {n.get("where") or f.get("where", "beats")}'
                    f' → edit-data "transitionStyle": {{"kind": "{f.get("kind", "white")}", "strength": "{f.get("strength", "media")}"}}'
                    f' + transitions[] em {"cada troca de beat" if f.get("where", "beats") == "beats" else "cada entrada de layout" if f.get("where") == "layout" else "todos os cortes"}')
+    if (d.get("elements") or {}).get("sceneSwap"):
+        idea = (d.get("sceneIdea") or "").strip()
+        out.append(
+            "  · trocar cenário: "
+            + (f'cenário pedido pelo usuário: "{idea}"' if idea
+               else "sem ideia do usuário — sugira um cenário pelo tema do vídeo")
+            + ' → edit-data "stage"[] / "scenes"[]'
+        )
     if (d.get("note") or "").strip():
         out.append(f'  · observação do usuário: {d["note"].strip()}')
     # The soundtrack is part of the Fase-2 delivery, not an afterthought. A key

@@ -604,6 +604,10 @@ class Handler(BaseHTTPRequestHandler):
                 pass
         edits_p = self.root / "preview_edits.json"
         video = self._current_video()
+        try:  # written by helpers/cost_report.py when the edit finishes
+            cost = json.loads((self.root / "cost.json").read_text())
+        except (OSError, json.JSONDecodeError):
+            cost = None
         self._json({
             "state": state,
             "edl": edl,
@@ -611,6 +615,7 @@ class Handler(BaseHTTPRequestHandler):
             "videoDuration": probe_duration(video) if video else 0,
             "hasPendingEdits": edits_p.exists(),
             "timer": edit_timer.load(self.root),
+            "cost": cost,
             # local music engine status, so the Estilo tab can say BEFORE the pick
             # that "Trilha sonora com IA" still has a one-time download ahead
             "music": {"installed": _music_engine_installed()},

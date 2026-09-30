@@ -455,6 +455,7 @@ input[type="range"]::-webkit-slider-thumb {
 .tl-chip.teal { color: var(--teal); border-color: rgba(9, 181, 183, 0.3); background: rgba(9, 181, 183, 0.09); }
 .tl-chip.orange { color: var(--brand); border-color: rgba(139, 92, 246, 0.3); background: rgba(139, 92, 246, 0.09); }
 .tl-chip.olive { color: #a8c22b; border-color: rgba(168, 194, 43, 0.3); background: rgba(168, 194, 43, 0.09); }
+.tl-chip.blue { color: #6cb4ff; border-color: rgba(108, 180, 255, 0.32); background: rgba(108, 180, 255, 0.09); }
 .tl-chip.notes { color: #ff5470; border-color: rgba(255, 84, 112, 0.32); background: rgba(255, 84, 112, 0.1); }
 
 .lane {
@@ -567,6 +568,12 @@ canvas { display: block; }
   color: #d3e87a;
   pointer-events: none;
   letter-spacing: 0.3px;
+}
+.chip.scene {
+  background: rgba(108, 180, 255, 0.14);
+  border: 1px solid rgba(108, 180, 255, 0.5);
+  color: #b4d8ff;
+  pointer-events: none;
 }
 .chip .handle { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
 .chip .handle.l { left: 0; }
@@ -1842,7 +1849,12 @@ button.tl-chip:disabled { cursor: default; }
   margin-left: auto;
   white-space: nowrap;
 }
-.timer-chip + .head-actions { margin-left: 12px; }
+.timer-chip ~ .head-actions { margin-left: 12px; }
+/* cost chip sits right after the stopwatch: same pill, no auto-margin of its own */
+.cost-chip { margin-left: 8px; cursor: help; }
+.timer-chip.hidden + .cost-chip { margin-left: auto; }
+.cost-cur { color: var(--dim); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; }
+.cost-chip[data-warn="1"] { border-color: rgba(245, 185, 66, 0.55); }
 .timer-time {
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
   font-variant-numeric: tabular-nums;
@@ -1893,3 +1905,21 @@ button.tl-chip:disabled { cursor: default; }
 .clip-box-name { font-size: 13px; font-weight: 600; max-width: 50vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .media-order.static { position: static; }
 #clipVideo { max-height: 78vh; max-width: 100%; border-radius: 10px; background: #000; display: block; }
+
+/* "Trocar cenário": optional idea field under its checkbox row */
+.chk-sub { flex: 1 1 100%; width: 100%; padding: 0 2px 2px; }
+.chk-sub textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  padding: 7px 10px;
+  resize: none;
+  outline: none;
+}
+.chk-sub textarea:focus { border-color: rgba(139, 92, 246, 0.5); }

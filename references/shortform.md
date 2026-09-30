@@ -454,6 +454,89 @@ whichever layout is up: 738 for `top` (text on the seam under the art), ~920 for
 `bottom` (text in the gap between chin and seam). Left at the `top` value, the
 headline lands across the speaker's mouth. Render one hook still after switching.
 
+## Stage — cenário, 3D, infográficos e interface (the director's toolbox)
+
+Everything below is DATA in `edit-data.json`, drawn by `src/Stage.tsx` and three
+component registries (`src/stage/three`, `src/stage/info`, `src/stage/ui`). The
+props schema of every component is in `assets/shortform/README.md` → "Stage".
+
+**The rule: the video's subject decides, not the toolbox.** Before placing any
+item, write a SCENE PLAN (beat → spoken line → resource → what is on screen) and
+show it to the user as a table; build only after it is approved. Each row must
+answer "what does the viewer understand faster because of this?". A resource
+with no answer is decoration — leave the talking head alone for that beat.
+
+When each resource earns its place:
+
+| Resource | Use it when the line… | Example |
+|---|---|---|
+| `3d` | has a quantity, a comparison, a physical object or a system whose SHAPE matters | two prices side by side → `bars`; "milhão de tokens" → `coins`; "vários agentes" → `nodes` |
+| `info` | explains a relation, a flow, a trend, a structure | "o preço está caindo" → `curve`; "cada tarefa pro modelo certo" → `flow`; a framework → `matrix` |
+| `ui` | refers to an interface the viewer will touch | "está no comentário fixado" → `pinnedComment`; "cole no chat" → `chatInput` |
+| scene `look` | the video changes register for a stretch | history → `documentary` |
+| scene `bg` | the user ticked "Trocar cenário", or a beat moves to another "place" | tech topic → `preset: studio`; space topic → `preset: space` |
+
+Never more than ONE stage item on screen at a time, plus the captions. Leave at
+least one plain talking-head beat between two heavy items (breathing room is
+what makes the next item land). Time every entry to the spoken word with `at`.
+
+### Depth: behind or in front of the speaker
+
+`depth: "behind"` puts the item between the background and the speaker — the
+person is redrawn over it from `matte.src`. That is what makes a 3D object read
+as being IN the room. It needs the full-length matte:
+
+```bash
+uv run python helpers/person_matte.py cut.mp4 -o remotion/public/fg_full.mov
+```
+
+(resnet50 by default: mobilenetv3 turned a furry mic windscreen into a hole and
+leaked the rug.) ~realtime on Apple Silicon; ProRes 4444, large (~1.4 GB for
+77s). Set `"matte": {"src": "fg_full.mov"}`. The matte is mounted only inside
+windows where something is behind the person. **Regenerate it after every
+Phase-1 re-render**, like segments.json.
+
+Keep "behind" items away from the face: the upper band above the head, or the
+side the speaker is not facing. `depth: "front"` for anything that must read
+over the body (UI cards, callouts).
+
+### Trocar cenário (optional, Estilo card → `elements.sceneSwap` + `sceneIdea`)
+
+Only when the user ticks it. Then pick the set from the video's theme (or the
+`sceneIdea` they typed):
+
+1. **Free, procedural** (`bg.kind: "preset"`): `studio` (dark set, accent light
+   strips, glossy grid floor), `grid` (void + perspective grid), `gradient`,
+   `space`. Tinted by the accent. Use these first.
+2. **Generated plate** (`bg.kind: "image"`, file in `public/`): when the theme
+   needs a specific place. Use the image tool available in the session
+   (Higgsfield MCP / nano-banana), feed a frame of `cut.mp4` so the perspective
+   and light direction match, 1080×1920, nothing where the head is. It costs
+   credits: say so, and log it in `costs_extra.json`.
+3. `bgCamera` moves only the background (rise, push-in) — the speaker stays put.
+
+A close-up framing shows little background: a swap reads best at the head and
+shoulders; below that the body covers it. Check one still per scene.
+
+### Scene looks
+
+`scenes[].look`: `documentary` (b&w, contrast, grain, vignette), `noir`,
+`cool`, `warm`. Applied to background + person together, eased in/out over 8
+frames. Captions and stage items stay in colour.
+
+### Verifying stage items
+
+`StagePlayground` renders items alone over a frame of the speaker — use it
+while building a component or tuning props:
+
+```bash
+npx remotion still StagePlayground out.png --frame=60 --gl=angle \
+  --props='{"items":[{"kind":"3d","component":"bars","start":0,"end":6,"props":{…}}]}'
+```
+
+**Any render with a `3d` item needs `--gl=angle`** (stills and the final
+render), or the canvas comes out empty.
+
 ## Behind-the-subject (element between person and background)
 
 Puts an image or giant word(s) BEHIND the person. Great on medium/wide shots;

@@ -201,6 +201,15 @@ const STYLE_CATALOG = {
       def: false,
       icon: '<svg viewBox="0 0 16 16"><path d="M12.6 1.6L6.9 3a.7.7 0 00-.55.68v5.6a2 2 0 101.35 1.9V5.9l4.4-1.05v2.9a2 2 0 101.35 1.9V2.3a.7.7 0 00-.85-.7z"/><path d="M2.4 2.2l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z"/></svg>',
     },
+    {
+      id: 'sceneSwap',
+      name: 'Trocar cenário',
+      // OFF by default: swapping the background scene is generated work (and
+      // spend) the user has to ask for. The optional idea text is a sub-field
+      // rendered under the row (S.style.sceneIdea → preview_style.json).
+      def: false,
+      icon: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M1.8 11l3.6-3.4 2.7 2.5 2-1.8 4.1 3.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="11.2" cy="5.6" r="1.2"/></svg>',
+    },
   ],
 };
 
@@ -629,6 +638,7 @@ function defaultStyle() {
     accent: ACCENT_DEFAULT,
     elements,
     flash: { ...FLASH_DEFAULT },
+    sceneIdea: '',
     note: '',
   };
 }
@@ -844,6 +854,8 @@ async function applyState(data) {
   S.music = data.music || {};
   S.timer = data.timer || null;
   renderTimer();
+  S.cost = data.cost || null;
+  renderCost();
 
   $('projectName').textContent = S.state.project || 'Editor de Vídeos com IA';
   $('stateMessage').textContent = S.state.message || '';
@@ -1355,6 +1367,18 @@ function renderSetup() {
         group('where', 'Onde');
       }
     }
+    // "Trocar cenário": optional free-text idea, only while ticked. Typing does
+    // NOT re-render the card (that would drop focus) — it just updates the pick.
+    if (e.id === 'sceneSwap' && on) {
+      const sub = el('div', 'chk-sub', host);
+      const inp = el('textarea', '', sub);
+      inp.id = 'sceneIdea';
+      inp.rows = 2;
+      inp.maxLength = 300;
+      inp.placeholder = 'Cenário desejado (opcional — deixe em branco e a IA sugere pelo tema)';
+      inp.value = S.style.sceneIdea || '';
+      inp.addEventListener('input', () => { S.style.sceneIdea = inp.value; });
+    }
     // the one element with a one-time cost (the local model download): say so
     // BEFORE the pick, so it starts at the gate — not after the render
     if (e.id === 'musicAI' && S.music && S.music.installed === false) {
@@ -1423,6 +1447,8 @@ $('setupGo').addEventListener('click', async () => {
       .filter((e) => S.style.elements[e.id])
       .map((e) => e.name),
     // only meaningful when flashCut is on; the watcher prints it then
+    // only meaningful when sceneSwap is on ('' = let the AI suggest from the theme)
+    sceneIdea: S.style.elements.sceneSwap ? (S.style.sceneIdea || '').trim() : '',
     flash: { ...S.style.flash },
     flashNames: {
       kind: FLASH_OPTS.kind.find((o) => o.id === S.style.flash.kind)?.name,
@@ -1547,6 +1573,11 @@ function renderJcutAudio() {
   });
 }
 
+// "Cena" track glyph (edit-data stage[] / scenes[])
+Object.assign(ICON, {
+  scene: '<svg viewBox="0 0 16 16"><path d="M1.5 3.6A1.6 1.6 0 013.1 2h9.8a1.6 1.6 0 011.6 1.6v8.8a1.6 1.6 0 01-1.6 1.6H3.1a1.6 1.6 0 01-1.6-1.6V3.6zm1.5.4v6.3l3-2.9 2.6 2.4 1.9-1.7 2.9 2.7V4H3zm8.2 1.1a1.2 1.2 0 110 2.4 1.2 1.2 0 010-2.4z"/></svg>',
+});
+
 function renderChips() {
   const phase2 = S.tab === 2;
   $('trkCaptions').classList.toggle('hidden', !phase2);
@@ -1606,6 +1637,45 @@ function renderChips() {
       el('div', 'handle l', chip).dataset.i = i;
       el('div', 'handle r', chip).dataset.i = i;
     }
+  }
+
+  // scene (edit-data stage[] = animated Remotion stage components, scenes[] =
+  // generated backdrops) → one read-only "Cena" track; overlaps stack on lanes
+  const ed = S.editData || {};
+  const sceneItems = [
+    ...(ed.stage || []).map((s) => ({
+      start: +s.start, end: +s.end,
+      label: s.component || s.kind || 'cena',
+      tip: `${s.component || s.kind || 'cena'}${s.kind && s.component ? ` (${s.kind})` : ''}${s.depth != null ? ` · profundidade ${s.depth}` : ''}`,
+    })),
+    ...(ed.scenes || []).map((s) => {
+      const name = String(s.look || s.bg || 'cenário').split('/').pop();
+      return { start: +s.start, end: +s.end, label: name, tip: `cenário: ${[s.look, s.bg].filter(Boolean).join(' · ') || name}` };
+    }),
+  ].filter((s) => Number.isFinite(s.start) && Number.isFinite(s.end) && s.end > s.start)
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+  if (sceneItems.length) {
+    const laneEnd = [];
+    const lanes = [];
+    const place = sceneItems.map((s) => {
+      let t = laneEnd.findIndex((end) => s.start >= end - 1e-6);
+      if (t < 0) { t = laneEnd.length; laneEnd.push(0); }
+      laneEnd[t] = s.end;
+      return t;
+    });
+    for (let t = 0; t < laneEnd.length; t++) {
+      const trk = el('div', 'track', insertTracksEl);
+      const lab = el('div', 'track-label', trk);
+      if (t === 0) { el('span', 'tl-chip blue', lab).innerHTML = ICON.scene; lab.title = 'Cena'; }
+      lanes.push(el('div', 'lane', trk));
+    }
+    sceneItems.forEach((s, k) => {
+      const chip = el('div', 'chip scene', lanes[place[k]]);
+      chip.style.left = `${s.start * S.pps}px`;
+      chip.style.width = `${Math.max((s.end - s.start) * S.pps, 10)}px`;
+      chip.textContent = s.label;
+      chip.title = `${s.tip}\n${fmt(s.start)} – ${fmt(s.end)}`;
+    });
   }
 
   // soundtrack → its own read-only track, one chip spanning the whole video
@@ -1944,6 +2014,26 @@ function renderTimer() {
   chip.title = `Tempo de processamento: ${fmtClock(work)} · tempo total (com as suas decisões): ${fmtClock(wall)}`;
 }
 setInterval(() => { if (S.timer && S.timer.state === 'running') renderTimer(); }, 1000);
+
+// real AI cost of the edit — <edit>/cost.json (helpers/cost_report.py), pt-BR money
+const fmtUsd = (x) => x.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function renderCost() {
+  const chip = $('costChip');
+  const c = S.cost;
+  if (!c || typeof c.total_usd !== 'number') { chip.classList.add('hidden'); return; }
+  chip.classList.remove('hidden');
+  $('costValue').textContent = fmtUsd(c.total_usd);
+  const fam = (m) => m.replace(/^claude-/, '');
+  const lines = Object.entries(c.by_model || {})
+    .sort((a, b) => (b[1].usd || 0) - (a[1].usd || 0))
+    .map(([m, e]) => `${fam(m)}: US$ ${e.usd == null ? 'sem preço' : fmtUsd(e.usd)}`);
+  for (const x of c.extra || []) lines.push(`${x.label}: US$ ${fmtUsd(x.usd)}`);
+  const warn = c.unpriced && Object.keys(c.unpriced).length;
+  chip.dataset.warn = warn ? '1' : '';
+  chip.title = `Custo real da edição (IA): US$ ${fmtUsd(c.total_usd)}\n${lines.join('\n')}`
+    + (warn ? `\n⚠ modelo sem preço: ${Object.keys(c.unpriced).join(', ')}` : '')
+    + '\nInclui sessões concorrentes do mesmo workspace.';
+}
 
 // ---------- manual tools (undo/redo, split, delete, volume, caption, zoom) ----------
 Object.assign(ICON, {

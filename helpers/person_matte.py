@@ -53,8 +53,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Matte the person out of a video → alpha WebM (RVM)")
     ap.add_argument("video", type=Path)
     ap.add_argument("-o", "--output", type=Path, required=True, help="Output .webm (VP9 alpha)")
-    ap.add_argument("--model", choices=["mobilenetv3", "resnet50"], default="mobilenetv3",
-                    help="mobilenetv3 = fast/good (default); resnet50 = best edges, slower")
+    ap.add_argument("--model", choices=["mobilenetv3", "resnet50"], default="resnet50",
+                    help="resnet50 = best edges (default); mobilenetv3 = faster, but drops "
+                         "semi-transparent things the speaker holds (a furry mic windscreen "
+                         "came out as a hole) and leaks floor texture")
     ap.add_argument("--device", default="auto", help="auto | mps | cuda | cpu")
     ap.add_argument("--downsample", type=float, default=None,
                     help="RVM downsample_ratio (default: auto from resolution)")
