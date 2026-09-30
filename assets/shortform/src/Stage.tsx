@@ -24,7 +24,8 @@
 import React from 'react';
 import {AbsoluteFill, Img, OffthreadVideo, Sequence, staticFile, interpolate, Easing, useCurrentFrame, useVideoConfig} from 'remotion';
 import editData from '../public/edit-data.json';
-import {DynamicVideo} from './Main';
+import {DynamicVideo, cameraAt} from './Main';
+import personData from '../public/person_box.json';
 import {THREE_COMPONENTS} from './stage/three';
 import {INFO_COMPONENTS} from './stage/info';
 import {UI_COMPONENTS} from './stage/ui';
@@ -46,6 +47,21 @@ export type StageItem = {
   props?: Record<string, unknown>;
 };
 
+// Where the speaker is RIGHT NOW, in the item's region coordinates (px): the
+// silhouette's bounding box and its left/right edge on horizontal bands. From
+// person_box.py over the matte, mapped through the live camera. null when there
+// is no silhouette data. Lay out AROUND it: text never inside, objects may pass
+// behind it (depth "behind").
+export type PersonShape = {
+  box: {x: number; y: number; w: number; h: number};
+  rows: {y0: number; y1: number; x0: number; x1: number}[];
+  // true when the rect (region px) overlaps the silhouette
+  hits: (r: {x: number; y: number; w: number; h: number}) => boolean;
+  // the silhouette UNIONED over the whole item (every frame it is on screen):
+  // lay out against this, so the design does not jitter when the speaker moves
+  hull?: PersonShape;
+};
+
 export type StageComponentProps = {
   // local clock
   total: number; // frames in this item
@@ -55,6 +71,7 @@ export type StageComponentProps = {
   region: Region;
   accent: string;
   props: Record<string, any>;
+  person: PersonShape | null;
 };
 
 export type SceneLook = 'none' | 'documentary' | 'cool' | 'warm' | 'noir';
@@ -261,13 +278,90 @@ const SceneBg: React.FC<{scene: Scene; total: number}> = ({scene, total}) => {
   );
 };
 
+// ---------- speaker silhouette ----------------------------------------------------------
+type PersonData = {rows: number; box: (number[] | null)[]; profile: (number[] | null)[][]};
+const PD = personData as unknown as PersonData;
+
+export function personAt(globalFrame: number, region: Region, width: number, height: number, fps: number): PersonShape | null {
+  // the matte frame drawn at this composition frame (same -1 lag as the picture)
+  return personFromMatte(globalFrame - LAG, region, width, height, cameraAt(globalFrame, width, height, fps));
+}
+
+// silhouette of matte frame i drawn with camera {S,tx,ty} (identity = raw cut.mp4)
+export function personFromMatte(i0: number, region: Region, width: number, height: number, cam = {S: 1, tx: 0, ty: 0}): PersonShape | null {
+  if (!PD.box || !PD.box.length) return null;
+  const i = Math.max(0, Math.min(PD.box.length - 1, i0));
+  const b = PD.box[i];
+  if (!b) return null;
+  const {S, tx, ty} = cam;
+  const X = (nx: number) => tx + nx * width * S - region.x;
+  const Y = (ny: number) => ty + ny * height * S - region.y;
+  const n = PD.rows || PD.profile[i].length;
+  const rows = PD.profile[i]
+    .map((r, k) => (r ? {y0: Y(k / n), y1: Y((k + 1) / n), x0: X(r[0]), x1: X(r[1])} : null))
+    .filter((r): r is {y0: number; y1: number; x0: number; x1: number} => !!r);
+  const box = {x: X(b[0]), y: Y(b[1]), w: X(b[2]) - X(b[0]), h: Y(b[3]) - Y(b[1])};
+  const hits = (q: {x: number; y: number; w: number; h: number}) =>
+    rows.some((r) => q.y < r.y1 && q.y + q.h > r.y0 && q.x < r.x1 && q.x + q.w > r.x0);
+  return {box, rows, hits};
+}
+
+function makeShape(rows: {y0: number; y1: number; x0: number; x1: number}[]): PersonShape | null {
+  if (!rows.length) return null;
+  const x = Math.min(...rows.map((r) => r.x0));
+  const y = Math.min(...rows.map((r) => r.y0));
+  const box = {x, y, w: Math.max(...rows.map((r) => r.x1)) - x, h: Math.max(...rows.map((r) => r.y1)) - y};
+  const hits = (q: {x: number; y: number; w: number; h: number}) =>
+    rows.some((r) => q.y < r.y1 && q.y + q.h > r.y0 && q.x < r.x1 && q.x + q.w > r.x0);
+  return {box, rows, hits};
+}
+
+// The speaker's silhouette over an item's frames (sampled every 3rd frame),
+// per band: the 15th-percentile left edge and 85th-percentile right edge. A
+// plain union let a few frames of swaying claim the whole top of the frame on
+// long items (the free band shrank to header-only chips); the percentile keeps
+// the layout where the speaker actually is, and the rare extreme frame puts
+// hair briefly over a panel's edge, which reads as depth.
+const pct = (xs: number[], q: number) => {
+  const a = [...xs].sort((m, n) => m - n);
+  return a[Math.min(a.length - 1, Math.max(0, Math.round(q * (a.length - 1))))];
+};
+export function personHull(from: number, total: number, region: Region, width: number, height: number, fps: number): PersonShape | null {
+  const acc = new Map<number, {y0: number; y1: number; x0: number[]; x1: number[]}>();
+  let n = 0;
+  for (let f = 0; f < total; f += 3) {
+    const p = personAt(from + f, region, width, height, fps);
+    if (!p) continue;
+    n++;
+    for (const r of p.rows) {
+      const key = Math.round(r.y0);
+      const a = acc.get(key);
+      if (a) {
+        a.x0.push(r.x0);
+        a.x1.push(r.x1);
+      } else acc.set(key, {y0: r.y0, y1: r.y1, x0: [r.x0], x1: [r.x1]});
+    }
+  }
+  // a band the speaker occupies in fewer than 20% of the frames is not "his"
+  const rows = [...acc.values()]
+    .filter((a) => a.x0.length >= Math.max(1, n * 0.2))
+    .map((a) => ({y0: a.y0, y1: a.y1, x0: pct(a.x0, 0.15), x1: pct(a.x1, 0.85)}))
+    .sort((a, b) => a.y0 - b.y0);
+  return makeShape(rows);
+}
+
 // ---------- stage items ---------------------------------------------------------------
-const ItemHost: React.FC<{item: StageItem; total: number}> = ({item, total}) => {
-  const {fps} = useVideoConfig();
+const ItemHost: React.FC<{item: StageItem; total: number; from: number}> = ({item, total, from}) => {
+  const {fps, width, height} = useVideoConfig();
+  const f = useCurrentFrame();
   const C = REGISTRY[item.kind]?.[item.component];
   if (!C) return null;
+  const region = item.region ?? DEFAULT_REGION;
   const cueFrame = (at: number) => Math.round((at - item.start) * fps);
-  return <C total={total} fps={fps} cueFrame={cueFrame} region={item.region ?? DEFAULT_REGION} accent={ACCENT} props={item.props ?? {}} />;
+  const hull = React.useMemo(() => personHull(from, total, region, width, height, fps), [from, total, region, width, height, fps]);
+  const now = personAt(f + from, region, width, height, fps);
+  const person = now ? {...now, hull: hull ?? undefined} : null;
+  return <C total={total} fps={fps} cueFrame={cueFrame} region={region} accent={ACCENT} props={item.props ?? {}} person={person} />;
 };
 
 const Items: React.FC<{depth: 'behind' | 'front'}> = ({depth}) => {
@@ -281,7 +375,7 @@ const Items: React.FC<{depth: 'behind' | 'front'}> = ({depth}) => {
           const total = Math.max(1, Math.round((it.end - it.start) * fps));
           return (
             <Sequence key={`${depth}${i}`} from={from} durationInFrames={total} layout="none">
-              <ItemHost item={it} total={total} />
+              <ItemHost item={it} total={total} from={from} />
             </Sequence>
           );
         })}

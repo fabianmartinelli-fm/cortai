@@ -13,7 +13,7 @@ import {useThree} from '@react-three/fiber';
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {loadFont} from '@remotion/google-fonts/Poppins';
-import type {Region} from '../../Stage';
+import type {PersonShape, Region} from '../../Stage';
 
 export const FONT = loadFont('normal', {weights: ['600', '900'], subsets: ['latin']}).fontFamily;
 
@@ -165,7 +165,8 @@ export const Scene3D: React.FC<{
       gl.toneMappingExposure = 1.0;
       gl.setClearColor(0x000000, 0);
     }}
-    style={{position: 'absolute', left: 0, top: 0}}
+    // soft floor: whatever runs off the region bottom fades instead of ending on a hard edge
+    style={{position: 'absolute', left: 0, top: 0, WebkitMaskImage: 'linear-gradient(180deg, #000 calc(100% - 140px), transparent)', maskImage: 'linear-gradient(180deg, #000 calc(100% - 140px), transparent)'}}
   >
     <Env intensity={env} />
     {children}
@@ -186,6 +187,99 @@ export function useSpringAt(at: number, cfg?: {damping?: number; stiffness?: num
   const {fps} = useVideoConfig();
   return spring({frame: f - at, fps, config: {damping: 20, stiffness: 130, mass: 0.9, ...cfg}});
 }
+
+// ---------- behind-the-speaker layout ---------------------------------------------------
+// Items with depth "behind" are drawn UNDER the person matte: whatever overlaps the
+// silhouette is hidden by the speaker. Objects may (should) pass behind him — that
+// overlap is the depth effect — but text never sits inside the silhouette. All of
+// this works in region px against the WHOLE-ITEM hull, so nothing jitters.
+export type Rect = {x: number; y: number; w: number; h: number};
+
+/** the shape to lay out against: the silhouette unioned over the item (null = no matte) */
+export const layoutShape = (p: PersonShape | null): PersonShape | null => p?.hull ?? p ?? null;
+
+/** 0..1 share of `r` covered by the silhouette */
+export function coverage(s: PersonShape | null, r: Rect): number {
+  if (!s || r.w <= 0 || r.h <= 0) return 0;
+  let a = 0;
+  for (const q of s.rows) {
+    const h = Math.min(r.y + r.h, q.y1) - Math.max(r.y, q.y0);
+    const w = Math.min(r.x + r.w, q.x1) - Math.max(r.x, q.x0);
+    if (h > 0 && w > 0) a += h * w;
+  }
+  return Math.min(1, a / (r.w * r.h));
+}
+
+/** free width left / right of the silhouette over the band y0..y1 */
+export function sideRoom(s: PersonShape | null, y0: number, y1: number, W: number): {left: number; right: number} {
+  let l = W;
+  let r = 0;
+  for (const q of s?.rows ?? []) {
+    if (q.y1 > y0 && q.y0 < y1) {
+      l = Math.min(l, q.x0);
+      r = Math.max(r, q.x1);
+    }
+  }
+  if (l > r) return {left: W * 0.3, right: W * 0.3};
+  return {left: Math.max(0, l), right: Math.max(0, W - r)};
+}
+
+/** first y (below `from`) where the silhouette covers the whole span x0..x1 — the shoulder line */
+export function hiddenFrom(s: PersonShape | null, x0: number, x1: number, from: number): number | null {
+  for (const q of [...(s?.rows ?? [])].sort((a, b) => a.y0 - b.y0)) {
+    if (q.y0 >= from && q.x0 <= x0 && q.x1 >= x1) return q.y0;
+  }
+  return null;
+}
+
+/** head: top, centre and half-width (from the top ~480px of the silhouette) */
+export function headOf(s: PersonShape | null, W: number, H: number): {top: number; cx: number; cy: number; halfW: number} {
+  if (!s || !s.rows.length) return {top: H * 0.3, cx: W / 2, cy: H * 0.45, halfW: W * 0.2};
+  const top = s.box.y;
+  const rows = s.rows.filter((q) => q.y0 >= top && q.y0 < top + 480 && q.x1 - q.x0 > 60);
+  if (!rows.length) return {top, cx: s.box.x + s.box.w / 2, cy: top + 300, halfW: s.box.w / 2};
+  const x0 = Math.min(...rows.map((q) => q.x0));
+  const x1 = Math.max(...rows.map((q) => q.x1));
+  return {top, cx: (x0 + x1) / 2, cy: top + 300, halfW: (x1 - x0) / 2}; // cy ≈ eye line
+}
+
+/** first rect that is inside W×H and clear of the silhouette; else the least covered */
+export function placeClear(s: PersonShape | null, cands: Rect[], W: number, H: number, pad = 10): Rect {
+  let best = cands[0];
+  let bestC = Infinity;
+  for (const r of cands) {
+    const out = r.x < 0 || r.y < 0 || r.x + r.w > W || r.y + r.h > H ? 1 : 0;
+    const c = coverage(s, {x: r.x - pad, y: r.y - pad, w: r.w + pad * 2, h: r.h + pad * 2}) + out;
+    if (c <= 0) return r;
+    if (c < bestC) {
+      bestC = c;
+      best = r;
+    }
+  }
+  return best;
+}
+
+/** canvas px → world point on the plane z = `z` (inverse of toPx) */
+export function pxToWorld(cam: THREE.PerspectiveCamera, px: number, py: number, w: number, h: number, z = 0): V3 {
+  const d = new THREE.Vector3((px / w) * 2 - 1, -(py / h) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize();
+  const t = (z - cam.position.z) / d.z;
+  return [cam.position.x + d.x * t, cam.position.y + d.y * t, z];
+}
+
+/** px per world unit at distance `dist` from a camera of vertical fov `fov` in a canvas `h` tall */
+export const pxPerUnit = (fov: number, h: number, dist: number) => h / (2 * Math.tan((fov * Math.PI) / 360) * dist);
+
+/** `props.debug: true` → the hull rows the layout was solved against */
+export const HullDebug: React.FC<{s: PersonShape | null; boxes?: Rect[]}> = ({s, boxes = []}) => (
+  <>
+    {(s?.rows ?? []).map((q, i) => (
+      <div key={i} style={{position: 'absolute', left: q.x0, top: q.y0, width: q.x1 - q.x0, height: q.y1 - q.y0, background: 'rgba(0,255,120,0.18)', outline: '1px solid rgba(0,255,120,0.5)'}} />
+    ))}
+    {boxes.map((b, i) => (
+      <div key={`b${i}`} style={{position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h, outline: '3px solid #ff00aa'}} />
+    ))}
+  </>
+);
 
 /** soft radial light-pool texture (additive glow sprites / floor bleed) */
 export function useGlowTexture(): THREE.CanvasTexture {

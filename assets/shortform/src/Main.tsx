@@ -127,21 +127,10 @@ function roomFactor(frame: number, fps: number): number {
   return r;
 }
 
-// src defaults to the base cut. frameOffset lets a windowed layer (e.g. a person
-// matte inside a <Sequence>) use the GLOBAL frame for the camera math so it stays
-// aligned with the base. transparent enables ProRes alpha (person matte).
-// children render inside the same transformed space.
-// startFrom: first frame of `src` to play — a full-length person matte mounted
-// inside a window starts at the window, not at its own frame 0.
-export const DynamicVideo: React.FC<{src?: string; frameOffset?: number; startFrom?: number; transparent?: boolean; children?: React.ReactNode}> = ({
-  src = 'cut.mp4',
-  frameOffset = 0,
-  startFrom = 0,
-  transparent = false,
-  children,
-}) => {
-  const frame = useCurrentFrame() + frameOffset;
-  const {width, height, fps} = useVideoConfig();
+// The camera transform of the base picture at a GLOBAL frame: draw at
+// translate(tx,ty) scale(S) from the top-left. Exported so the Stage can map
+// source-space positions (the person silhouette) into the frame.
+export function cameraAt(frame: number, width: number, height: number, fps: number): {S: number; tx: number; ty: number} {
   const cam = D.camera;
 
   let S = 1;
@@ -179,6 +168,26 @@ export const DynamicVideo: React.FC<{src?: string; frameOffset?: number; startFr
       ty *= 1 - room;
     }
   }
+
+  return {S, tx, ty};
+}
+
+// src defaults to the base cut. frameOffset lets a windowed layer (e.g. a person
+// matte inside a <Sequence>) use the GLOBAL frame for the camera math so it stays
+// aligned with the base. transparent enables ProRes alpha (person matte).
+// children render inside the same transformed space.
+// startFrom: first frame of `src` to play — a full-length person matte mounted
+// inside a window starts at the window, not at its own frame 0.
+export const DynamicVideo: React.FC<{src?: string; frameOffset?: number; startFrom?: number; transparent?: boolean; children?: React.ReactNode}> = ({
+  src = 'cut.mp4',
+  frameOffset = 0,
+  startFrom = 0,
+  transparent = false,
+  children,
+}) => {
+  const frame = useCurrentFrame() + frameOffset;
+  const {width, height, fps} = useVideoConfig();
+  const {S, tx, ty} = cameraAt(frame, width, height, fps);
 
   return (
     <AbsoluteFill>

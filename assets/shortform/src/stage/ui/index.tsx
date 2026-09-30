@@ -7,6 +7,7 @@ import {Checklist} from './checklist';
 import {ChatInput} from './chatInput';
 import {Phone} from './phone';
 import {Badge} from './badge';
+import {SceneText} from './sceneText';
 
 // Registry: component name (edit-data stage[].component) → component.
 export const UI_COMPONENTS: Record<string, React.FC<StageComponentProps>> = {
@@ -17,4 +18,5 @@ export const UI_COMPONENTS: Record<string, React.FC<StageComponentProps>> = {
   chatInput: ChatInput,
   phone: Phone,
   badge: Badge,
+  sceneText: SceneText,
 };

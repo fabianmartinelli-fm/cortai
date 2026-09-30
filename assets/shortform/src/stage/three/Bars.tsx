@@ -1,316 +1,312 @@
 /**
- * "bars" — 3D comparison pillars on glass platforms, one platform per group.
+ * "bars" — 3D comparison pillars rising from BEHIND the speaker's shoulders.
  *
- * props: {title?, unit?, max?, groups: [{label, bars: [{name, value, display?, color?, highlight?, at}]}]}
- * `at` = absolute second the pillar starts rising. Each group is scaled by its
- * own max (or props.max) so "Desempenho" and "Preço" can share a stage.
- * Highlight: bar.color wins; else bar.highlight; else the first bar of a group.
+ * props: {groups: [{label, bars: [{name, value, display?, color?, highlight?, at}]}],
+ *         unit?, max?, legend?: boolean = true, debug?}
+ * `at` = absolute second the pillar starts rising. Each group is scaled by its own max
+ * (or props.max): Preço 1 vs 5 → the 5 is five times taller.
+ * Colour: bar.color wins; else highlight (or the first bar) = accent, the rest graphite.
+ * `display: ""` hides the value label (show the comparison, not the number).
+ *
+ * Behind-aware layout (depth "behind"): with two groups, the first stands LEFT of the
+ * body and the second RIGHT of it (one group → the side with more room). Pillars share
+ * one base line hidden behind the shoulders, so they rise out from behind him; the inner
+ * pillar of each group passes behind the head (depth cue) while the shortest pillar is put
+ * outermost so its top — and its value — stay in free space. Names go in one legend plate
+ * (the colours are the key), group headers sit at the top of their column, value labels
+ * sit on the pillar tops and slide outward/up until clear of the silhouette.
  */
 import React, {useEffect, useMemo} from 'react';
-import {interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
+import {spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type {StageComponentProps} from '../../Stage';
+import type {PersonShape, StageComponentProps} from '../../Stage';
 import {
+  HullDebug,
+  Rect,
   Scene3D,
   Shell,
   TOKENS,
-  V3,
-  clampOpt,
-  easeInOutSin,
-  easeOut,
-  fitDistance,
+  coverage,
   fmtNum,
+  headOf,
+  hiddenFrom,
+  layoutShape,
   mixHex,
   orbitCamera,
   plateStyle,
+  pxPerUnit,
+  pxToWorld,
   readableOn,
+  sideRoom,
   toPx,
   useCamera,
-  useGlowTexture,
 } from './kit';
 
 type BarIn = {name: string; value: number; display?: string; color?: string; highlight?: boolean; at?: number};
 type GroupIn = {label?: string; bars: BarIn[]};
 
-type BarL = {
-  key: string;
-  gi: number;
-  x: number;
-  w: number;
-  hFull: number;
-  color: string;
-  hero: boolean;
-  bar: BarIn;
-  atF: number;
-};
+const FOV = 18;
+const CAM_DIST = 40;
+const ELEV = 7;
+const GREY = '#8a919f';
+const TOP_BAND = 250; // legend + headers + a value label live above this line
 
-const FOV = 28;
-// world width per group: one group in a narrow side region must fill it, not
-// sit tiny in the middle of a two-group-wide world
-const GROUP_W = 7.2;
-const H_MAX = 5.4;
-const PLAT_T = 0.3;
-const TARGET: V3 = [0, 2.35, 0];
+type Col = {gi: number; side: 'left' | 'right'; x0: number; x1: number};
+type BarL = {key: string; gi: number; cx: number; pw: number; frac: number; color: string; hero: boolean; bar: BarIn; atF: number};
 
-function useLayout(groups: GroupIn[], maxProp: number | undefined, accent: string, cueFrame: (at: number) => number) {
-  return useMemo(() => {
-    const G = Math.max(1, groups.length);
-    const worldW = GROUP_W * G;
-    const slot = worldW / G;
-    const platW = slot - 0.5;
-    const out: BarL[] = [];
-    const plat: {x: number; w: number; d: number}[] = [];
-    groups.forEach((g, gi) => {
-      const cx = (gi - (G - 1) / 2) * slot;
-      const n = Math.max(1, g.bars.length);
-      const spacing = platW / n;
-      const w = Math.min(2.3, spacing * 0.62);
-      plat.push({x: cx, w: platW, d: w + 1.5});
-      const gmax = maxProp ?? Math.max(1e-9, ...g.bars.map((b) => b.value));
-      const anyHi = g.bars.some((b) => b.highlight);
-      g.bars.forEach((b, bi) => {
-        const hero = !!b.color || (anyHi ? !!b.highlight : bi === 0);
-        out.push({
-          key: `${gi}-${bi}`,
-          gi,
-          x: cx + (bi - (n - 1) / 2) * spacing,
-          w,
-          hFull: Math.max(0.12, (b.value / gmax) * H_MAX),
-          color: b.color ?? (hero ? accent : '#8a919f'),
-          hero,
-          bar: b,
-          atF: b.at == null ? 6 + bi * 8 : cueFrame(b.at),
-        });
+function solve(groups: GroupIn[], W: number, H: number, s: PersonShape | null, maxProp: number | undefined, accent: string, cueFrame: (at: number) => number) {
+  const head = headOf(s, W, H);
+  const room = sideRoom(s, head.top + 80, head.top + 560, W);
+  const G = groups.length;
+  const sides: ('left' | 'right')[] = G === 1 ? [room.left >= room.right ? 'left' : 'right'] : groups.map((_, gi) => (gi < Math.ceil(G / 2) ? 'left' : 'right'));
+  const used = [...new Set(sides)].map((sd) => (s ? room[sd] : W * 0.3));
+  const pw = Math.max(72, Math.min(170, Math.min(...used) * 0.75));
+  const gap = pw * 0.2;
+  const bars: BarL[] = [];
+  const cols: Col[] = [];
+  // groups sharing a side stack outward from the frame edge
+  const edge = {left: 18, right: W - 18};
+  groups.forEach((g, gi) => {
+    const side = sides[gi];
+    const gmax = maxProp ?? Math.max(1e-9, ...g.bars.map((b) => b.value));
+    const anyHi = g.bars.some((b) => b.highlight);
+    const items = g.bars.map((b, bi) => {
+      const hero = !!b.color || (anyHi ? !!b.highlight : bi === 0);
+      return {b, bi, hero, frac: Math.max(0.03, b.value / gmax)};
+    });
+    // shortest outermost: its top is low, where only the outer column is free
+    const order = [...items].sort((a, b) => a.frac - b.frac || a.bi - b.bi);
+    const n = order.length;
+    const gw = n * pw + (n - 1) * gap;
+    const x0 = side === 'left' ? edge.left : edge.right - gw;
+    order.forEach((it, j) => {
+      const cx = side === 'left' ? x0 + j * (pw + gap) + pw / 2 : x0 + gw - j * (pw + gap) - pw / 2;
+      bars.push({
+        key: `${gi}-${it.bi}`,
+        gi,
+        cx,
+        pw,
+        frac: it.frac,
+        color: it.b.color ?? (it.hero ? accent : GREY),
+        hero: it.hero,
+        bar: it.b,
+        atF: it.b.at == null ? 6 + it.bi * 8 : cueFrame(it.b.at),
       });
     });
-    return {out, plat, G, slot, worldW};
-  }, [groups, maxProp, accent, cueFrame]);
+    cols.push({gi, side, x0, x1: x0 + gw});
+    if (side === 'left') edge.left += gw + pw;
+    else edge.right -= gw + pw;
+  });
+  // one base line for all pillars (heights stay comparable), hidden behind the shoulders
+  let base = H * 0.92;
+  if (s) {
+    const hs = cols.map((c) => hiddenFrom(s, c.x0, c.x1, head.top + 200));
+    if (hs.every((v) => v != null)) base = Math.max(...(hs as number[])) + 40;
+  }
+  const topFull = Math.max(TOP_BAND, head.top - 20);
+  return {bars, cols, base, topFull, head};
 }
 
-const Pillar: React.FC<{l: BarL; hh: number}> = ({l, hh}) => {
-  const geo = useMemo(() => new RoundedBoxGeometry(l.w, hh, l.w, 5, Math.min(0.16, l.w * 0.09)), [l.w, hh]);
+const Pillar: React.FC<{w: number; hh: number; x: number; y: number; color: string; hero: boolean}> = ({w, hh, x, y, color, hero}) => {
+  const geo = useMemo(() => new RoundedBoxGeometry(w, hh, w, 5, Math.min(w * 0.08, hh / 2.2)), [w, hh]);
   useEffect(() => () => geo.dispose(), [geo]);
-  const c = new THREE.Color(l.color);
+  const c = useMemo(() => new THREE.Color(color), [color]);
   return (
-    <mesh geometry={geo} position={[l.x, hh / 2, 0]} castShadow receiveShadow visible={hh > 0.02}>
+    <mesh geometry={geo} position={[x, y + hh / 2, 0]} visible={hh > 0.02}>
       <meshPhysicalMaterial
-        color={l.color}
-        metalness={l.hero ? 0.4 : 0.8}
-        roughness={l.hero ? 0.3 : 0.3}
-        clearcoat={0.8}
-        clearcoatRoughness={0.25}
+        color={color}
+        metalness={hero ? 0.35 : 0.75}
+        roughness={0.28}
+        clearcoat={0.85}
+        clearcoatRoughness={0.2}
         emissive={c}
-        emissiveIntensity={l.hero ? 0.16 : 0.03}
-        envMapIntensity={1.15}
+        emissiveIntensity={hero ? 0.18 : 0.04}
+        envMapIntensity={1.2}
       />
     </mesh>
   );
 };
 
-const Platform: React.FC<{x: number; w: number; d: number; delay: number}> = ({x, w, d, delay}) => {
-  const f = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const s = spring({frame: f - delay, fps, config: {damping: 22, stiffness: 120}});
-  const geo = useMemo(() => new RoundedBoxGeometry(w, PLAT_T, d, 5, 0.12), [w, d]);
-  useEffect(() => () => geo.dispose(), [geo]);
-  return (
-    <mesh geometry={geo} position={[x, -PLAT_T / 2 - (1 - s) * 0.8, 0]} scale={[s, 1, s]} receiveShadow castShadow>
-      <meshPhysicalMaterial color="#12151b" metalness={0.2} roughness={0.55} clearcoat={0.15} clearcoatRoughness={0.5} envMapIntensity={0.12} />
-    </mesh>
-  );
-};
-
-const Pool: React.FC<{l: BarL; s: number}> = ({l, s}) => {
-  const map = useGlowTexture();
-  return (
-    <mesh position={[l.x, 0.012, 0.15]} rotation={[-Math.PI / 2, 0, 0]} scale={[s, s, 1]}>
-      <planeGeometry args={[l.w * 2.5, l.w * 2.5]} />
-      <meshBasicMaterial map={map} color={l.color} transparent opacity={0.55} blending={THREE.AdditiveBlending} depthWrite={false} />
-    </mesh>
-  );
-};
+/** nudge a label rect outward, then up, until it is clear of the silhouette and inside the frame */
+function clearLabel(s: PersonShape | null, r: Rect, side: 'left' | 'right', W: number): Rect {
+  const fit = (q: Rect) => ({...q, x: Math.max(12, Math.min(W - 12 - q.w, q.x))});
+  const pad = 8;
+  const free = (q: Rect) => coverage(s, {x: q.x - pad, y: q.y - pad, w: q.w + pad * 2, h: q.h + pad * 2}) <= 0;
+  for (let up = 0; up <= 400; up += 12) {
+    for (let dx = 0; dx <= 240; dx += 12) {
+      const q = fit({...r, x: r.x + (side === 'left' ? -dx : dx), y: r.y - up});
+      if (free(q)) return q;
+    }
+  }
+  return fit(r);
+}
 
 const Lights: React.FC = () => (
   <>
     <hemisphereLight args={['#dfe6f2', '#12141a', 0.55]} />
-    <directionalLight
-      position={[5, 11, 8]}
-      intensity={2.6}
-      castShadow
-      shadow-mapSize={[2048, 2048]}
-      shadow-camera-left={-11}
-      shadow-camera-right={11}
-      shadow-camera-top={9}
-      shadow-camera-bottom={-4}
-      shadow-camera-near={1}
-      shadow-camera-far={40}
-      shadow-bias={-0.0004}
-      shadow-radius={5}
-    />
-    {/* cool rim from behind-left — separates the pillars from the video */}
-    <directionalLight position={[-7, 5, -7]} intensity={3.2} color="#cfe0ff" />
-    <directionalLight position={[8, 3, -5]} intensity={1.4} color="#ffe2cc" />
+    <directionalLight position={[5, 11, 12]} intensity={2.4} />
+    {/* cool rim from behind-left — separates the pillars from the room */}
+    <directionalLight position={[-9, 6, -8]} intensity={3.2} color="#cfe0ff" />
+    <directionalLight position={[9, 3, -6]} intensity={1.6} color="#ffe2cc" />
   </>
 );
 
-const ValueLabel: React.FC<{l: BarL; px: {x: number; y: number}; f: number; hRise: number; unit: string}> = ({l, px, f, hRise, unit}) => {
-  const {fps} = useVideoConfig();
-  const s = spring({frame: f - (l.atF + 4), fps, config: {damping: 16, stiffness: 170}});
-  const text = l.bar.display ?? `${fmtNum(l.bar.value)}${unit}`;
-  const bg = l.hero ? l.color : undefined;
-  const fg = l.hero ? readableOn(l.color) : TOKENS.text;
-  if (s <= 0.001 || hRise < 0.02) return null;
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        left: px.x,
-        top: px.y,
-        transform: `translate(-50%, calc(-100% - 14px)) scale(${0.7 + 0.3 * s})`,
-        transformOrigin: '50% 100%',
-        opacity: Math.min(1, s * 1.4),
-        ...plateStyle,
-        ...(bg ? {background: bg, border: `2px solid ${mixHex(l.color, '#ffffff', 0.35)}`} : {}),
-        color: fg,
-        padding: '6px 22px 8px',
-        fontWeight: 900,
-        fontSize: 48,
-        lineHeight: 1.1,
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {text}
-    </div>
-  );
-};
-
-const NameLabel: React.FC<{l: BarL; px: {x: number; y: number}; f: number; maxW: number}> = ({l, px, f, maxW}) => {
-  const {fps} = useVideoConfig();
-  const s = spring({frame: f - l.atF, fps, config: {damping: 22, stiffness: 140}});
-  if (s <= 0.001) return null;
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        left: px.x,
-        top: px.y,
-        width: maxW,
-        transform: `translate(-50%, ${(1 - s) * 14 + 12}px)`,
-        opacity: Math.min(1, s * 1.5),
-        textAlign: 'center',
-        color: l.hero ? TOKENS.text : '#c4c9d4',
-        fontWeight: 600,
-        fontSize: 36,
-        lineHeight: 1.12,
-        textShadow: '0 2px 10px rgba(0,0,0,0.9), 0 0 3px rgba(0,0,0,0.9)',
-      }}
-    >
-      {l.bar.name}
-    </div>
-  );
-};
-
-export const Bars: React.FC<StageComponentProps> = ({total, cueFrame, region, accent, props}) => {
+export const Bars: React.FC<StageComponentProps> = ({total, cueFrame, region, accent, props, person}) => {
   const f = useCurrentFrame();
   const {fps} = useVideoConfig();
   const groups: GroupIn[] = Array.isArray(props.groups) ? props.groups : [];
   const unit: string = props.unit ?? '';
-  const {out, plat, slot, worldW} = useLayout(groups, props.max, accent, cueFrame);
-  const {w, h} = region;
-  const cam = useCamera(w, h, FOV);
+  const {w: W, h: H} = region;
+  const shape = layoutShape(person);
+  const L = useMemo(
+    () => solve(groups, W, H, shape, props.max, accent, cueFrame),
+    [JSON.stringify(groups), W, H, props.max, accent, person?.hull], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const cam = useCamera(W, H, FOV);
+  orbitCamera(cam, [0, 0, 0], CAM_DIST, 0, ELEV);
+  const k = pxPerUnit(FOV, H, CAM_DIST);
 
-  const yaw = interpolate(f, [0, total], [-6, 6], {...clampOpt, easing: easeInOutSin});
-  const aspect = w / h;
-  // fit the width AND the tallest pillar (a tall narrow region is height-bound)
-  const distH = (H_MAX + 2.2) / 2 / Math.tan((FOV * Math.PI) / 360);
-  const dist = Math.max(fitDistance(FOV, aspect, worldW + 1.2), distH);
-  orbitCamera(cam, TARGET, dist, yaw, 13);
+  if (!L.bars.length) return <Shell region={region} total={total}>{null}</Shell>;
 
-  if (!out.length) return <Shell region={region} total={total}>{null}</Shell>;
+  const rise = (l: BarL) => spring({frame: f - l.atF, fps, config: {damping: 19, stiffness: 90, mass: 1}});
+  const hFullW = (L.base - L.topFull) / k;
+  // pillars run from below the frame; their VALUE is measured from the hidden base line
+  const under = (H + 40 - L.base) / k;
+  const pillars = L.bars.map((l) => {
+    const z = pxToWorld(cam, l.cx, L.base, W, H, 0);
+    const s = rise(l);
+    // the whole pillar slides up out of the floor behind him (no stub before its cue)
+    const hh = Math.max(0.001, (under + hFullW * l.frac) * s);
+    const top = toPx(cam, [z[0], z[1] - under + hh, 0], W, H);
+    return {l, b: [z[0], z[1] - under, 0] as const, s, hh, top};
+  });
 
-  const title: string | undefined = props.title;
-  const slotPx = (slot / (worldW + 1.2)) * w;
+  const firstF = Math.min(...L.bars.map((l) => l.atF));
+  const legend: {name: string; color: string}[] = [];
+  L.bars
+    .slice()
+    .sort((a, b) => a.gi - b.gi || Number(b.hero) - Number(a.hero))
+    .forEach((l) => {
+      if (!legend.some((e) => e.name === l.bar.name)) legend.push({name: l.bar.name, color: l.color});
+    });
+  const legA = spring({frame: f - (firstF - 6), fps, config: {damping: 18, stiffness: 150}});
 
   return (
     <Shell region={region} total={total}>
-      <Scene3D w={w} h={h} cam={cam}>
+      <Scene3D w={W} h={H} cam={cam} env={0.8} shadows={false}>
         <Lights />
-        {plat.map((p, i) => (
-          <Platform key={`p${i}`} x={p.x} w={p.w} d={p.d} delay={i * 4} />
+        {pillars.map(({l, b, hh}) => (
+          <Pillar key={l.key} w={l.pw / k} hh={hh} x={b[0]} y={b[1]} color={l.color} hero={l.hero} />
         ))}
-        {out.filter((l) => l.hero).map((l) => (
-          <Pool key={`pool${l.key}`} l={l} s={Math.min(1, spring({frame: f - l.atF, fps, config: {damping: 30, stiffness: 80}}))} />
-        ))}
-        {out.map((l) => {
-          const s = spring({frame: f - l.atF, fps, config: {damping: 19, stiffness: 95, mass: 1}});
-          return <Pillar key={l.key} l={l} hh={Math.max(0.001, Math.round(l.hFull * s * 1000) / 1000)} />;
-        })}
       </Scene3D>
 
-      {title ? (
+      {/* legend: the colours are the key, so names never need room next to thin pillars */}
+      {props.legend !== false ? (
         <div
           style={{
             position: 'absolute',
             left: '50%',
-            top: 0,
-            transform: `translate(-50%, ${interpolate(f, [0, 12], [-14, 0], {...clampOpt, easing: easeOut})}px)`,
-            opacity: interpolate(f, [0, 10], [0, 1], clampOpt),
+            top: 28,
+            transform: `translate(-50%, ${(1 - Math.min(1, legA)) * -18}px)`,
+            opacity: Math.min(1, legA * 1.4),
             ...plateStyle,
-            padding: '8px 30px 10px',
-            color: TOKENS.text,
-            fontWeight: 900,
-            fontSize: 44,
+            padding: '8px 26px 10px',
+            display: 'flex',
+            gap: 28,
             whiteSpace: 'nowrap',
+            color: TOKENS.text,
+            fontWeight: 600,
+            fontSize: 34,
+            lineHeight: 1.15,
           }}
         >
-          {title}
+          {legend.map((e) => (
+            <div key={e.name} style={{display: 'flex', alignItems: 'center', gap: 12}}>
+              <div style={{width: 22, height: 22, borderRadius: 6, background: e.color, boxShadow: `0 0 12px ${e.color}88`}} />
+              {e.name}
+            </div>
+          ))}
         </div>
       ) : null}
 
-      {/* group headers — under the name labels */}
-      {groups.map((g, gi) => {
+      {/* group headers at the top of their column */}
+      {L.cols.map((c) => {
+        const g = groups[c.gi];
         if (!g.label) return null;
-        const cx = plat[gi].x;
-        const px = toPx(cam, [cx, 0, 0], w, h);
-        const hy = toPx(cam, [cx, -PLAT_T, plat[gi].d / 2], w, h).y + 12 + 36 * 1.12 * 2 + 14;
-        const a = interpolate(f, [gi * 4, gi * 4 + 12], [0, 1], {...clampOpt, easing: easeOut});
+        const gf = Math.min(...L.bars.filter((l) => l.gi === c.gi).map((l) => l.atF)) - 6;
+        const a = spring({frame: f - gf, fps, config: {damping: 18, stiffness: 150}});
         return (
           <div
-            key={`g${gi}`}
+            key={`g${c.gi}`}
             style={{
               position: 'absolute',
-              left: px.x,
-              top: hy,
-              transform: `translate(-50%, ${(1 - a) * 10}px)`,
-              opacity: a,
-              color: TOKENS.muted,
+              top: 104,
+              ...(c.side === 'left' ? {left: Math.max(12, c.x0 - 6)} : {right: Math.max(12, W - c.x1 - 6)}),
+              opacity: Math.min(1, a * 1.4),
+              transform: `translateY(${(1 - Math.min(1, a)) * -14}px)`,
+              ...plateStyle,
+              borderRadius: 14,
+              padding: '4px 18px 6px',
+              color: TOKENS.text,
               fontWeight: 600,
-              fontSize: 36,
-              letterSpacing: '0.08em',
+              fontSize: 34,
+              lineHeight: 1.15,
+              letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              textShadow: '0 2px 10px rgba(0,0,0,0.95), 0 0 3px rgba(0,0,0,0.95)',
               whiteSpace: 'nowrap',
+              borderLeft: c.side === 'left' ? `5px solid ${accent}` : `2px solid ${TOKENS.border}`,
+              borderRight: c.side === 'right' ? `5px solid ${accent}` : `2px solid ${TOKENS.border}`,
             }}
           >
-            <div style={{height: 4, width: 44, background: accent, borderRadius: 2, margin: '0 auto 8px'}} />
             {g.label}
           </div>
         );
       })}
 
-      {out.map((l) => {
-        const s = spring({frame: f - l.atF, fps, config: {damping: 19, stiffness: 95, mass: 1}});
-        const hh = l.hFull * s;
-        const top = toPx(cam, [l.x, hh, 0], w, h);
-        const front = toPx(cam, [l.x, -PLAT_T, plat[l.gi].d / 2], w, h);
+      {/* value labels on the pillar tops, nudged clear of the silhouette */}
+      {pillars.map(({l, s, top}) => {
+        const text = l.bar.display ?? `${fmtNum(l.bar.value)}${unit}`;
+        if (!text || s < 0.02) return null;
+        const ls = spring({frame: f - (l.atF + 5), fps, config: {damping: 15, stiffness: 170}});
+        const fs = 46;
+        const lw = Math.ceil(text.length * fs * 0.62 + 40);
+        const lh = Math.ceil(fs * 1.15 + 14);
+        const side = L.cols.find((c) => c.gi === l.gi)?.side ?? 'left';
+        // placed against the FINAL top so the label does not hop while the pillar grows
+        const finalTop = L.base - (L.base - L.topFull) * l.frac;
+        const r = clearLabel(shape, {x: l.cx - lw / 2, y: finalTop - lh - 16, w: lw, h: lh}, side, W);
+        const y = Math.min(r.y, top.y - lh - 16);
         return (
-          <React.Fragment key={`l${l.key}`}>
-            <ValueLabel l={l} px={top} f={f} hRise={s} unit={unit} />
-            <NameLabel l={l} px={front} f={f} maxW={Math.max(150, (slotPx * 0.9) / Math.max(1, groups[l.gi].bars.length))} />
-          </React.Fragment>
+          <div
+            key={`v${l.key}`}
+            style={{
+              position: 'absolute',
+              left: r.x,
+              top: y,
+              width: lw,
+              height: lh,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transform: `scale(${0.7 + 0.3 * Math.min(1, ls)})`,
+              transformOrigin: '50% 100%',
+              opacity: Math.min(1, ls * 1.5),
+              ...plateStyle,
+              ...(l.hero ? {background: l.color, border: `2px solid ${mixHex(l.color, '#ffffff', 0.35)}`} : {}),
+              color: l.hero ? readableOn(l.color) : TOKENS.text,
+              fontWeight: 900,
+              fontSize: fs,
+              lineHeight: 1,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {text}
+          </div>
         );
       })}
+      {props.debug ? <HullDebug s={shape} boxes={L.cols.map((c) => ({x: c.x0, y: L.topFull, w: c.x1 - c.x0, h: L.base - L.topFull}))} /> : null}
     </Shell>
   );
 };
+

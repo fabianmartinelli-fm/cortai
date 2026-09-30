@@ -1,7 +1,8 @@
 import React from 'react';
 import {interpolate, useCurrentFrame} from 'remotion';
 import type {StageComponentProps} from '../../Stage';
-import {C, FONT, Icon, Layer, SHADOW, alpha, clamp, ease, pop} from './shared';
+import {C, FONT, Icon, Layer, alpha, areaOf, card, clamp, ease, grow, hullOf, isFree, place, pop, textW, wrap} from './shared';
+import type {Box, Shape} from './shared';
 
 type Pt = {x: number; y: number; label?: string; at?: number};
 
@@ -43,34 +44,75 @@ function sample(xs: number[], ys: number[], steps = 26): {x: number; y: number}[
   return out;
 }
 
-export const Curve: React.FC<StageComponentProps> = (sp) => {
-  const {props: p, region, accent, cueFrame, fps, total} = sp;
-  const f = useCurrentFrame();
-  const raw: Pt[] = [...(p.points ?? [])].sort((a, b) => a.x - b.x);
-  if (raw.length < 2) return null;
-  const W = region.w;
-  const H = region.h;
+const LABEL = (last: boolean) => ({size: last ? 38 : 32, padX: 22, padY: 9});
 
-  const title: string | undefined = p.title;
-  const yLabel: string | undefined = p.yLabel;
-  const xLabel: string | undefined = p.xLabel;
-  const trend: 'down' | 'up' | undefined = p.trend;
+/**
+ * Layout against the speaker (region px). The chart is a big panel BEHIND him: the
+ * line runs behind his head; the title sits in the top band; the end point is
+ * pushed to where the silhouette leaves the right edge free, so the line visibly
+ * comes back out from behind him; point labels go to the nearest free spot, with a
+ * leader line when that is away from the point.
+ */
+function layoutCurve(s: Shape | null, region: StageComponentProps['region'], p: Record<string, any>, raw: Pt[]) {
+  const A = areaOf(region);
+  const panel = {x: A.x - 8, y: A.y - 12, w: A.w + 16, h: 0};
+  const trend = !!p.trend;
+  const tx = panel.x + 34;
+  const titleLines: string[] = p.title ? wrap(p.title, 44, 900, panel.w - 68 - (trend ? 96 : 0)) : [];
+  const yLines: string[] = p.yLabel ? wrap(String(p.yLabel).toUpperCase(), 28, 600, panel.w - 68 - (trend && !p.title ? 96 : 0), 3) : [];
+  const titleTop = panel.y + 28;
+  const yTop = titleTop + titleLines.length * 50 + (titleLines.length ? 6 : 0);
+  const headBottom = yTop + yLines.length * 36;
+  const header: Box = {x: tx, y: titleTop, w: panel.w - 68, h: headBottom - titleTop};
 
-  // plot rect (card-local px)
-  const headH = (title ? 62 : 0) + (yLabel ? 36 : 0);
-  const px0 = 70;
-  const px1 = W - 70;
-  const py0 = 34 + headH + (headH ? 96 : 84);
-  const py1 = H - (xLabel ? 92 : 56);
+  const px0 = panel.x + 62;
+  const px1 = panel.x + panel.w - 62;
+  const firstLabelH = LABEL(false).size * 1.2 + 2 * LABEL(false).padY;
+  const py0 = headBottom + firstLabelH + 44;
+  // lowest end point (within a pleasant height) that the silhouette leaves visible
+  const bottomMax = Math.min(A.y + A.h - 110, py0 + 560);
+  const yEnd = [...Array(40)].map((_, i) => bottomMax - i * 12).find((y) => y > py0 + 220 && isFree(s, {x: px1 - 22, y: y - 22, w: 44, h: 44}, 8));
+  const py1 = yEnd ?? Math.min(bottomMax, py0 + 420);
+  panel.h = py1 + (p.xLabel ? 110 : 80) - panel.y;
 
   const xmin = raw[0].x;
   const xmax = raw[raw.length - 1].x;
-  const ys0 = raw.map((q) => q.y);
-  const ymin = Math.min(...ys0);
-  const ymax = Math.max(...ys0);
+  const ymin = Math.min(...raw.map((q) => q.y));
+  const ymax = Math.max(...raw.map((q) => q.y));
   const sx = (x: number) => px0 + ((x - xmin) / (xmax - xmin || 1)) * (px1 - px0);
   const sy = (y: number) => py1 - ((y - ymin) / (ymax - ymin || 1)) * (py1 - py0);
   const scr = raw.map((q) => ({x: sx(q.x), y: sy(q.y)}));
+
+  // labels, in order; each avoids the header, the points and the labels before it
+  const avoid: Box[] = [header, ...scr.map((q) => ({x: q.x - 20, y: q.y - 20, w: 40, h: 40}))];
+  const labelled = raw.map((q, i) => ({q, i})).filter(({q}) => q.label);
+  const lastI = labelled.length ? labelled[labelled.length - 1].i : -1;
+  const labels = labelled.map(({q, i}) => {
+    const st = LABEL(i === lastI);
+    const w = textW(String(q.label), st.size, 900) + 2 * st.padX;
+    const h = st.size * 1.2 + 2 * st.padY;
+    const pt = scr[i];
+    // preferred: above the point, opening towards the inside of the chart
+    const ax = pt.x < (px0 + px1) / 2 ? pt.x - 18 : pt.x - w + 18;
+    const ay = pt.y - h - 26;
+    const box = place(s, A, w, h, (b) => Math.abs(b.x - ax) + 1.4 * Math.abs(b.y - ay), {pad: 10, avoid}) ?? {x: clamp(ax, A.x, A.x + A.w - w), y: ay, w, h};
+    avoid.push(grow(box, 6));
+    const far = box.y + box.h < pt.y - 60 || box.y > pt.y + 20 || box.x > pt.x + 20 || box.x + box.w < pt.x - 20;
+    return {i, box, st, far, last: i === lastI};
+  });
+  const xl = p.xLabel ? place(s, A, textW(String(p.xLabel).toUpperCase(), 28, 600, 3) + 8, 36, (b) => Math.abs(b.x + b.w - px1) + 2 * Math.abs(b.y - py1 - 22), {pad: 8, avoid}) : null;
+  return {panel, titleLines, yLines, titleTop, yTop, px0, px1, py0, py1, scr, labels, xl};
+}
+
+export const Curve: React.FC<StageComponentProps> = (sp) => {
+  const {props: p, region, accent, cueFrame, fps, total} = sp;
+  const f = useCurrentFrame();
+  const s = hullOf(sp);
+  const raw: Pt[] = React.useMemo(() => [...(p.points ?? [])].sort((a, b) => a.x - b.x), [p.points]);
+  const LY = React.useMemo(() => (raw.length < 2 ? null : layoutCurve(s, region, p, raw)), [s, region, p, raw]);
+  if (!LY) return null;
+  const {panel, titleLines, yLines, titleTop, yTop, px0, px1, py0, py1, scr, labels, xl} = LY;
+  const trend: 'down' | 'up' | undefined = p.trend;
 
   const poly = sample(
     scr.map((q) => q.x),
@@ -123,38 +165,32 @@ export const Curve: React.FC<StageComponentProps> = (sp) => {
   const enter = pop(f, 0, fps, {damping: 18, stiffness: 150, mass: 0.8});
   const headOn = f >= fs && head < 0.999;
   const headFade = 1 - ease(f, fe, fe + 8);
-
-  const labeled = raw.map((q, i) => ({q, i})).filter(({q}) => q.label);
-  const lastLabeledI = labeled.length ? labeled[labeled.length - 1].i : -1;
   const down = trend === 'down' || (trend === undefined && raw[raw.length - 1].y < raw[0].y);
+  const cueOf = (i: number) => (raw[i].at !== undefined ? cueFrame(raw[i].at!) : Math.round(frameAt(frac[i])));
+  const W = region.w;
+  const H = region.h;
 
   return (
     <Layer sp={sp}>
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background: C.glass,
-          border: `2px solid ${C.border}`,
-          borderRadius: 34,
-          boxShadow: SHADOW,
-          opacity: clamp(enter * 1.5),
-          scale: String(0.94 + 0.06 * enter),
-          translate: `0px ${(1 - enter) * 34}px`,
-        }}
-      >
-        {title ? (
-          <div style={{position: 'absolute', left: 46, top: 36, right: 130, color: '#fff', fontWeight: 900, fontSize: 44, lineHeight: 1.1, opacity: ease(f, 4, 16)}}>{title}</div>
-        ) : null}
-        {yLabel ? (
-          <div style={{position: 'absolute', left: 46, top: 36 + (title ? 62 : 0), color: C.muted, fontWeight: 600, fontSize: 26, letterSpacing: 3, textTransform: 'uppercase', opacity: ease(f, 8, 20)}}>{yLabel}</div>
-        ) : null}
+      <div style={{position: 'absolute', inset: 0, opacity: clamp(enter * 1.5), scale: String(0.95 + 0.05 * enter), translate: `0px ${(1 - enter) * 40}px`, transformOrigin: '50% 0%'}}>
+        {/* the board behind the speaker: his head and shoulders cover its middle */}
+        <div style={{position: 'absolute', left: panel.x, top: panel.y, width: panel.w, height: panel.h, ...card({borderRadius: 36})}} />
+        {titleLines.map((t, i) => (
+          <div key={`t${i}`} style={{position: 'absolute', left: panel.x + 34, top: titleTop + i * 50, whiteSpace: 'nowrap', color: '#fff', fontWeight: 900, fontSize: 44, lineHeight: '50px', opacity: ease(f, 4 + i * 3, 16 + i * 3)}}>
+            {t}
+          </div>
+        ))}
+        {yLines.map((t, i) => (
+          <div key={`y${i}`} style={{position: 'absolute', left: panel.x + 34, top: yTop + i * 36, whiteSpace: 'nowrap', color: C.sub, fontWeight: 600, fontSize: 28, lineHeight: '36px', letterSpacing: 3, opacity: ease(f, 8 + i * 3, 20 + i * 3)}}>
+            {t}
+          </div>
+        ))}
         {trend ? (
           <div
             style={{
               position: 'absolute',
-              right: 40,
-              top: 34,
+              left: panel.x + panel.w - 34 - 76,
+              top: titleTop - 4,
               width: 76,
               height: 76,
               borderRadius: 99,
@@ -189,38 +225,44 @@ export const Curve: React.FC<StageComponentProps> = (sp) => {
               <circle cx={hx} cy={hy} r={11} fill="#fff" opacity={headFade} />
             </>
           ) : null}
-          {labeled.map(({q, i}) => {
-            const af = q.at !== undefined ? cueFrame(q.at) : Math.round(frameAt(frac[i]));
+          {labels.map(({i, box, far, last}) => {
+            const af = cueOf(i);
             const k = pop(f, af, fps, {damping: 12, stiffness: 220});
-            const last = i === lastLabeledI;
+            const pt = scr[i];
+            // leader from the point to the nearest edge of a label that had to move away
+            const lx = clamp(pt.x, box.x + 24, box.x + box.w - 24);
+            const ly = pt.y > box.y + box.h ? box.y + box.h : box.y;
+            const d = ease(f, af, af + 14);
             return (
               <g key={i} opacity={clamp(k * 2)}>
-                <circle cx={scr[i].x} cy={scr[i].y} r={22 * k} fill={alpha(accent, 0.2)} />
-                <circle cx={scr[i].x} cy={scr[i].y} r={11 * k} fill={last ? accent : '#fff'} stroke={C.ink} strokeWidth={4} />
+                {far ? (
+                  <path d={`M${pt.x} ${pt.y} L${lx} ${ly}`} stroke={last ? accent : '#fff'} strokeOpacity={0.85} strokeWidth={4} strokeDasharray="2 10" strokeLinecap="round" opacity={d} />
+                ) : null}
+                <circle cx={pt.x} cy={pt.y} r={24 * k} fill={alpha(accent, 0.22)} />
+                <circle cx={pt.x} cy={pt.y} r={12 * k} fill={last ? accent : '#fff'} stroke={C.ink} strokeWidth={4} />
               </g>
             );
           })}
         </svg>
 
-        {labeled.map(({q, i}) => {
-          const af = q.at !== undefined ? cueFrame(q.at) : Math.round(frameAt(frac[i]));
-          const k = pop(f, af + 2, fps, {damping: 14, stiffness: 200});
-          const last = i === lastLabeledI;
-          const estW = String(q.label).length * 19 + 44;
-          let left = down ? scr[i].x - 26 : scr[i].x - estW + 26;
-          left = clamp(left, 14, W - estW - 14);
+        {labels.map(({i, box, st, last}) => {
+          const k = pop(f, cueOf(i) + 2, fps, {damping: 14, stiffness: 200});
+          const pt = scr[i];
           return (
             <div
               key={i}
               style={{
                 position: 'absolute',
-                left,
-                top: scr[i].y - 86,
-                padding: '8px 22px 9px',
+                left: box.x,
+                top: box.y,
+                width: box.w,
+                height: box.h,
+                boxSizing: 'border-box',
+                padding: `${st.padY}px ${st.padX}px`,
                 borderRadius: 18,
                 whiteSpace: 'nowrap',
                 fontWeight: 900,
-                fontSize: last ? 40 : 32,
+                fontSize: st.size,
                 lineHeight: 1.2,
                 color: last ? C.ink : '#fff',
                 background: last ? accent : C.glassDeep,
@@ -229,17 +271,17 @@ export const Curve: React.FC<StageComponentProps> = (sp) => {
                 opacity: clamp(k * 1.6),
                 translate: `0px ${(1 - k) * 18}px`,
                 scale: String(0.9 + 0.1 * k),
-                transformOrigin: down ? '0% 100%' : '100% 100%',
+                transformOrigin: `${clamp((pt.x - box.x) / box.w) * 100}% ${pt.y > box.y ? 100 : 0}%`,
               }}
             >
-              {q.label}
+              {raw[i].label}
             </div>
           );
         })}
 
-        {xLabel ? (
-          <div style={{position: 'absolute', left: px0, right: W - px1, top: py1 + 22, textAlign: 'right', color: C.muted, fontWeight: 600, fontSize: 26, letterSpacing: 3, textTransform: 'uppercase', opacity: ease(f, 10, 22), fontFamily: FONT}}>
-            {xLabel}
+        {xl ? (
+          <div style={{position: 'absolute', left: xl.x, top: xl.y, whiteSpace: 'nowrap', color: C.sub, fontWeight: 600, fontSize: 28, lineHeight: '36px', letterSpacing: 3, textTransform: 'uppercase', opacity: ease(f, 10, 22), fontFamily: FONT}}>
+            {p.xLabel}
           </div>
         ) : null}
       </div>

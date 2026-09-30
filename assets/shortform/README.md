@@ -188,13 +188,13 @@ use each resource is in `references/shortform.md` → "Stage". Any render with a
   `matte`) or `front` (default). `region` is the px box it draws into (default
   `{x:60,y:150,w:960,h:760}`). `makeRoom` (default true) opens the camera to
   1.0× while the item is up, so a close-up has headroom for it.
-- **Placement that works on a close-up talking head** (measured): text and UI
-  cards → `front`, band `{x:40,y:30,w:1000,h:370–430}`. 3D objects → `behind`,
-  either the top band or the two sides of the head
-  (`{x:-40,y:330,w:420,h:640}` / `{x:700,…}`), so the hair and shoulders
-  overlap them.
-- **`sceneTexts[]`**: the user's on-screen lines as a card in the upper zone
-  (`accent` = substring painted in the accent colour).
+- **Placement:** every component is silhouette-aware — it receives `person`
+  (the speaker in region px, from `person_box.json`) and lays out around it.
+  Default: `depth: "behind"`, region `{x:0,y:0,w:1080,h:1200}` for `3d`,
+  `{x:0,y:0,w:1080,h:1150}` for `info`/`ui` (text stays above the caption band).
+  Add `debug: true` to a 3D item's props to draw the layout boxes.
+- **`sceneTexts[]`** (legacy, drawn in front): prefer the `sceneText` ui
+  component in `stage[]`, which sits behind the speaker.
 - **`hookScrim`**: darkening behind the headline, on from frame 0 (the cover).
 
 ### Components
@@ -231,6 +231,7 @@ use each resource is in `references/shortform.md` → "Stage". Any render with a
 | `chatInput` | `{placeholder?, text, at, sendAt?, typeSpeed?}` |
 | `phone` | `{src, at, tilt?, startFrom?}` (image or video in public/) |
 | `badge` | `{text, logoSrc?, at, icon?}` — logo on a light plate, never recoloured |
+| `sceneText` | `{text, accent?, at?}` — the user's on-screen line as a card rising from behind the head |
 
 Build or tune a component in isolation with the `StagePlayground`
 composition (`--props='{"items":[…]}'`, see `src/stage/Playground.tsx`).
