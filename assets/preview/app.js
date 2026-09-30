@@ -1267,11 +1267,24 @@ let wasShowing = false; // gate was up on the previous render (for the re-fit)
 function styleApplies() { return !!(S.state && (S.state.awaitingStyle || S.state.style)); }
 
 function renderSetup() {
-  // top-left card: Estilo on Fase 2 (when the catalog applies), Mídia otherwise
-  const show = S.tab === 2 && styleApplies();
+  // top-left card: on Fase 2 the p2-switch picks Estilo or Mídia da edição
+  // (Estilo only exists when the catalog applies); Fase 1 is always Mídia
+  const p2 = S.tab === 2;
+  const gate = p2 && styleApplies();
+  const show = gate && S.p2Pane !== 'media';
   $('styleSetup').classList.toggle('hidden', !show);
   $('mediaPanel').classList.toggle('hidden', show);
-  $('formatCard').classList.toggle('hidden', show);
+  $('formatCard').classList.toggle('hidden', p2); // cut settings: Fase 1 only
+  $('stage').classList.toggle('p2', p2); // app.css: shorter timeline, taller left card
+  document.querySelectorAll('.p2-switch [data-p2]').forEach((b) => {
+    const on = b.dataset.p2 === (show ? 'style' : 'media');
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on);
+  });
+  $('mediaPanel').querySelector('.p2-switch').classList.toggle('hidden', !gate);
+  $('mediaTitle').classList.toggle('hidden', gate);
+  $('mediaTitle').textContent = p2 ? 'Mídia da edição' : 'Mídia';
+  if (S.mediaPhase !== (p2 ? 2 : 1)) { S.mediaPhase = p2 ? 2 : 1; renderMedia(); }
   const hasVideo = S.videoDuration > 0;
   $('stage').classList.toggle('hidden', S.tab === 'post');
   $('emptyState').classList.toggle('hidden', hasVideo);
@@ -2551,9 +2564,11 @@ let logoQueue = [];
 // reorder drag in progress (set on dragstart): the 6s refresh must not
 // re-render the cards out from under the mouse
 let dragName = null;
+const noteTimers = new Map(); // asset path → pending note save (debounce)
 
 async function loadMedia() {
-  if (dragName) return;
+  // mid-reorder, or typing a note: a re-render would yank the card / the focus
+  if (dragName || noteTimers.size || (document.activeElement && document.activeElement.classList.contains('asset-note'))) return;
   try {
     const txt = await (await fetch('/api/media')).text();
     if (txt === S.mediaSig) return; // unchanged: don't reload the video thumbs
@@ -2581,12 +2596,76 @@ function mediaCard(url, name, sub, opts = {}) {
     <div class="media-name">${escHtml(name)}</div>${sub ? `<div class="media-sub">${escHtml(sub)}</div>` : ''}</div>`;
 }
 
+const mb = (n) => `${(n / 1048576).toFixed(n > 1048576 * 10 ? 0 : 1)} MB`;
+const fmtDur = (s) => { s = Math.floor(s || 0); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+// The shelf on screen. "Gravações" (footage to cut) is Fase 1 only and
+// "Vídeos e imagens" (Mídia da edição) is Fase 2 only; "Marcas" is in both —
+// so the same click on the first tab means the right shelf in either phase.
+function mediaShelf() {
+  if (S.mediaShelf === 'library') return 'library';
+  return S.tab === 2 ? 'asset' : 'project';
+}
+
+// Mídia da edição: one card per support video/image. The role toggle and the
+// note save in place (POST /api/assets) — no re-render, so typing a note in
+// one card never loses focus to a refresh.
+S.assetRole = 'use'; // role new imports get
+function assetCard(a, vi) {
+  const video = a.kind === 'video';
+  const name = escHtml(a.name || a.path);
+  const p = escHtml(a.path);
+  const role = a.role === 'ref' ? 'ref' : 'use';
+  const thumb = video
+    ? `<video class="asset-thumb" src="${a.url}#t=1" muted preload="metadata"></video>`
+    : `<img class="asset-thumb" src="${a.url}" alt="" loading="lazy">`;
+  const meta = [video ? 'vídeo' : 'imagem', a.width && a.height ? `${a.width}×${a.height}` : '', a.size ? mb(a.size) : '']
+    .filter(Boolean).join(' · ');
+  const radio = (id, label) => `<button type="button" role="radio" data-role="${id}" aria-checked="${role === id}">${label}</button>`;
+  return `<div class="asset-card" data-role="${role}" data-path="${p}">
+    <div class="asset-media">${thumb}
+      ${video ? `<span class="asset-dur">${a.duration ? fmtDur(a.duration) : ''}</span>
+      <button class="media-play" data-aplay="${vi}" aria-label="Assistir ${name}" title="Assistir">▶</button>` : ''}
+      <span class="asset-tag">${role === 'ref' ? 'referência' : 'no vídeo'}</span>
+      <button class="media-del" data-apath="${p}" aria-label="Remover ${name}" title="Remover (vai para a Lixeira)">✕</button>
+    </div>
+    <div class="asset-body">
+      <div class="asset-name" title="${name}">${name}</div>
+      <div class="asset-meta">${meta}</div>
+      <div class="role-seg" role="radiogroup" aria-label="Papel de ${name}">${radio('use', 'Usar no vídeo')}${radio('ref', 'Só referência')}</div>
+      <input class="asset-note" type="text" maxlength="240" spellcheck="true" value="${escHtml(a.note || '')}"
+        placeholder="${role === 'ref' ? 'O que observar (opcional)' : 'Quando usar (opcional)'}" aria-label="Observação sobre ${name}">
+    </div>
+  </div>`;
+}
+
+function paintRole(card, role) {
+  card.dataset.role = role;
+  card.querySelectorAll('.role-seg [data-role]').forEach((b) => b.setAttribute('aria-checked', b.dataset.role === role));
+  card.querySelector('.asset-tag').textContent = role === 'ref' ? 'referência' : 'no vídeo';
+  card.querySelector('.asset-note').placeholder = role === 'ref' ? 'O que observar (opcional)' : 'Quando usar (opcional)';
+}
+
+async function postAsset(patch) {
+  try {
+    const r = await (await fetch('/api/assets', { method: 'POST', body: JSON.stringify(patch) })).json();
+    return !!r.ok;
+  } catch (e) { return false; }
+}
+
 function renderMedia() {
-  document.querySelectorAll('.media-tab').forEach((t) => t.classList.toggle('active', t.dataset.shelf === S.mediaShelf));
-  const lib = S.mediaShelf === 'library';
+  const shelf = mediaShelf();
+  const p2 = S.tab === 2;
+  document.querySelectorAll('.media-tab').forEach((t) => {
+    t.classList.toggle('active', t.dataset.shelf === shelf);
+    t.hidden = t.dataset.shelf === (p2 ? 'project' : 'asset');
+  });
+  const lib = shelf === 'library';
   $('mediaInput').accept = lib ? 'image/png,image/svg+xml,image/webp,image/jpeg' : 'video/*,image/*';
-  $('mediaHint').textContent = lib ? 'ou arraste a logo oficial (PNG/SVG) aqui' : 'ou arraste vídeos e imagens aqui';
-  const mb = (n) => `${(n / 1048576).toFixed(n > 1048576 * 10 ? 0 : 1)} MB`;
+  $('mediaHint').textContent = lib ? 'ou arraste a logo oficial (PNG/SVG) aqui'
+    : shelf === 'asset' ? 'ou arraste aqui' : 'ou arraste as gravações aqui';
+  $('assetRoleDefault').classList.toggle('hidden', shelf !== 'asset');
+  $('assetRoleDefault').querySelectorAll('[data-role]').forEach((b) => b.setAttribute('aria-checked', b.dataset.role === S.assetRole));
   let html = '';
   if (lib) {
     const items = S.media.library || [];
@@ -2599,16 +2678,27 @@ function renderMedia() {
       ? `<div><div class="media-group-title">Logos · ${logos.length}</div><div class="media-grid">${logos.map(card).join('')}</div></div>`
         + (mascots.length ? `<div><div class="media-group-title">Mascotes e símbolos · ${mascots.length}</div><div class="media-grid">${mascots.map(card).join('')}</div></div>` : '')
       : `<p class="media-empty">Nenhuma marca salva ainda. Envie a logo oficial das empresas que você cita nos vídeos e ela passa a ser usada exatamente assim em todas as edições. Sem ela, o Claude procura a logo oficial sozinho.</p>`;
+  } else if (shelf === 'asset') {
+    const known = Array.isArray(S.media.assets); // false: preview server predates the assets API
+    const items = S.media.assets || [];
+    const vids = items.filter((a) => a.kind === 'video');
+    const nUse = items.filter((a) => a.role !== 'ref').length;
+    html = items.length
+      ? `<div><div class="media-group-title">Vídeos e imagens · ${nUse} no vídeo · ${items.length - nUse} referência</div>
+         <div class="asset-grid">${items.map((a) => assetCard(a, vids.indexOf(a))).join('')}</div></div>`
+      : `<div class="asset-empty">
+          <p>Material de apoio desta edição: trechos do site oficial, B-roll, prints, fotos. Escolha o papel de cada um:</p>
+          <div class="asset-empty-role"><span class="asset-tag static">no vídeo</span><span>o Claude pode colocar na edição, na hora certa da fala.</span></div>
+          <div class="asset-empty-role"><span class="asset-tag static ref">referência</span><span>o Claude só assiste, para tirar estilo e movimento — nunca entra no vídeo.</span></div>
+          ${known ? '' : '<p class="asset-warn">O servidor do preview está numa versão antiga — reinicie-o para ativar esta área.</p>'}
+        </div>`;
   } else {
     const src = S.media.sources || [];
-    const prj = S.media.project || [];
-    html += `<div><div class="media-group-title">Vídeos brutos${src.length > 1 ? ' · arraste para ordenar' : ''}</div>${src.length
+    html += `<div><div class="media-group-title">Vídeos para cortar · ordem da história${src.length > 1 ? ' · arraste para ordenar' : ''}</div>${src.length
       ? `<div class="media-grid">${src.map((v, i) => mediaCard(v.url, v.name, mb(v.size),
           { video: true, order: src.length > 1 ? i + 1 : 0, dragName: src.length > 1 ? v.name : '', removeScope: 'source', playIndex: i })).join('')}</div>`
-      : '<p class="media-empty">Importe o vídeo gravado para começar.</p>'}</div>`;
-    html += `<div><div class="media-group-title">Imagens deste vídeo</div>${prj.length
-      ? `<div class="media-grid">${prj.map((m) => mediaCard(m.url, m.name, mb(m.size), { video: m.kind === 'video', removeScope: 'project' })).join('')}</div>`
-      : '<p class="media-empty">Prints, fotos ou gráficos que o Claude pode usar nesta edição.</p>'}</div>`;
+      : '<p class="media-empty">Importe as gravações que vão ser cortadas, na ordem da história.</p>'}</div>`;
+    html += `<p class="media-empty media-foot">Imagens e vídeos de apoio (site oficial, B-roll, prints) entram na Fase 2 → Mídia da edição.</p>`;
   }
   $('mediaList').innerHTML = html;
 }
@@ -2623,21 +2713,34 @@ async function uploadFile(file, scope, extra = {}) {
 async function importFiles(files) {
   files = [...files];
   if (!files.length) return;
-  if (S.mediaShelf === 'library') {
+  const shelf = mediaShelf();
+  if (shelf === 'library') {
     logoQueue = files.filter((f) => IMAGE_RE.test(f.name));
     if (logoQueue.length < files.length) toast('Logo precisa ser PNG, SVG, WEBP ou JPG', 3500);
     nextLogo();
     return;
   }
+  let skippedImages = 0;
   for (const f of files) {
-    const scope = VIDEO_RE.test(f.name) ? 'source' : IMAGE_RE.test(f.name) ? 'project' : null;
-    if (!scope) { toast(`Formato não suportado: ${f.name}`, 3500); continue; }
+    const isVideo = VIDEO_RE.test(f.name);
+    if (!isVideo && !IMAGE_RE.test(f.name)) { toast(`Formato não suportado: ${f.name}`, 3500); continue; }
+    // Fase 1 takes only the footage to cut; support material is Fase 2's
+    if (shelf === 'project' && !isVideo) { skippedImages++; continue; }
     toast(`Enviando ${f.name}…`, 60000);
     try {
-      await uploadFile(f, scope);
-      toast(scope === 'source' ? `Vídeo bruto importado ✓ — o Claude já foi avisado` : `Imagem adicionada ✓`, 3500);
+      if (shelf === 'asset') {
+        await uploadFile(f, 'asset', { role: S.assetRole });
+        toast(`${isVideo ? 'Vídeo' : 'Imagem'} adicionado à Mídia da edição ✓ (${S.assetRole === 'ref' ? 'só referência' : 'usar no vídeo'})`, 3500);
+      } else {
+        await uploadFile(f, 'source');
+        toast('Gravação importada ✓ — o Claude já foi avisado', 3500);
+      }
     } catch (e) { toast(`Não consegui enviar ${f.name}: ${e.message}`, 5000); }
   }
+  if (skippedImages) {
+    toast(`${skippedImages > 1 ? `${skippedImages} imagens não foram importadas` : 'Imagem não importada'}: aqui entram só as gravações a cortar. Imagens e vídeos de apoio vão na Fase 2 → Mídia da edição.`, 7000);
+  }
+  S.mediaSig = null;
   loadMedia();
 }
 
@@ -2667,17 +2770,96 @@ $('logoCancel').addEventListener('click', () => { logoQueue.shift(); nextLogo();
 
 $('mediaImport').addEventListener('click', () => $('mediaInput').click());
 $('mediaInput').addEventListener('change', (e) => { importFiles(e.target.files); e.target.value = ''; });
+// Fase 2 left card: Estilo ⇄ Mídia da edição (the same switch sits in both)
+S.p2Pane = 'style';
+document.querySelectorAll('.p2-switch').forEach((sw) => sw.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-p2]');
+  if (!b || S.p2Pane === b.dataset.p2) return;
+  S.p2Pane = b.dataset.p2;
+  renderSetup();
+  requestAnimationFrame(fitPlayer);
+  // keep keyboard focus on the switch that is now on screen
+  const vis = [...document.querySelectorAll(`.p2-switch [data-p2="${S.p2Pane}"]`)].find((x) => x.offsetParent);
+  if (vis) vis.focus();
+}));
 document.querySelectorAll('.media-tab').forEach((t) => t.addEventListener('click', () => {
   S.mediaShelf = t.dataset.shelf;
   logoQueue = [];
   $('logoForm').classList.add('hidden');
   renderMedia();
 }));
+$('assetRoleDefault').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-role]');
+  if (!b) return;
+  S.assetRole = b.dataset.role;
+  $('assetRoleDefault').querySelectorAll('[data-role]').forEach((x) => x.setAttribute('aria-checked', x === b));
+});
+
+// note: debounced save while typing, flushed on blur; Enter just commits
+function queueNote(inp, delay) {
+  const card = inp.closest('.asset-card');
+  const path = card.dataset.path;
+  clearTimeout(noteTimers.get(path));
+  noteTimers.set(path, setTimeout(async () => {
+    noteTimers.delete(path);
+    const a = (S.media.assets || []).find((x) => x.path === path);
+    const note = inp.value.trim();
+    if (!a || (a.note || '') === note) return;
+    const prev = a.note;
+    a.note = note;
+    if (await postAsset({ path, note })) {
+      inp.classList.add('saved');
+      setTimeout(() => inp.classList.remove('saved'), 900);
+    } else {
+      a.note = prev;
+      toast('Não consegui salvar a observação — o servidor do preview está rodando?', 4000);
+    }
+  }, delay));
+}
+$('mediaList').addEventListener('input', (e) => { if (e.target.classList.contains('asset-note')) queueNote(e.target, 700); });
+$('mediaList').addEventListener('focusout', (e) => { if (e.target.classList.contains('asset-note')) queueNote(e.target, 0); });
+$('mediaList').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('asset-note')) e.target.blur(); });
+// duration badge when the server did not send one: read it off the thumb
+$('mediaList').addEventListener('loadedmetadata', (e) => {
+  const d = e.target.classList && e.target.classList.contains('asset-thumb') && e.target.parentElement.querySelector('.asset-dur');
+  if (d && !d.textContent && Number.isFinite(e.target.duration)) d.textContent = fmtDur(e.target.duration);
+}, true);
+
 $('mediaList').addEventListener('click', async (e) => {
   const pb = e.target.closest('.media-play');
-  if (pb) { openClipBox(+pb.dataset.play); return; }
+  if (pb) {
+    if (pb.dataset.aplay != null) openClipBox(+pb.dataset.aplay, (S.media.assets || []).filter((a) => a.kind === 'video'));
+    else openClipBox(+pb.dataset.play, S.media.sources || []);
+    return;
+  }
+  const rb = e.target.closest('.asset-card .role-seg [data-role]');
+  if (rb) {
+    const card = rb.closest('.asset-card');
+    const a = (S.media.assets || []).find((x) => x.path === card.dataset.path);
+    const role = rb.dataset.role;
+    if (!a || (a.role === 'ref' ? 'ref' : 'use') === role) return;
+    const prev = a.role;
+    a.role = role;
+    paintRole(card, role);
+    if (!(await postAsset({ path: a.path, role }))) {
+      a.role = prev;
+      paintRole(card, prev === 'ref' ? 'ref' : 'use');
+      toast('Não consegui salvar o papel — o servidor do preview está rodando?', 4000);
+    }
+    return;
+  }
   const b = e.target.closest('.media-del');
   if (!b) return;
+  if (b.dataset.apath) {
+    const a = (S.media.assets || []).find((x) => x.path === b.dataset.apath);
+    if (!confirm(`Remover "${a ? a.name : b.dataset.apath}" da Mídia da edição?\n\nO arquivo vai para a Lixeira — dá para recuperar de lá.`)) return;
+    let r = {};
+    try { r = await (await fetch('/api/media/remove', { method: 'POST', body: JSON.stringify({ scope: 'asset', path: b.dataset.apath }) })).json(); } catch (err) { /* below */ }
+    toast(r.ok ? 'Removido ✓ (na Lixeira)' : (r.error || 'Não consegui remover'), 3500);
+    S.mediaSig = null;
+    loadMedia();
+    return;
+  }
   if (b.dataset.remove) {
     const nm = b.dataset.name;
     if (!confirm(`Remover "${nm}" do projeto?\n\nO arquivo vai para a Lixeira — dá para recuperar de lá.`)) return;
@@ -2753,9 +2935,12 @@ async function saveProject(patch) {
 }
 
 // ---------- quick look at a raw video ----------
+// list: the videos ←/→ step through (raw footage, or Mídia da edição videos)
 let clipIdx = -1;
-function openClipBox(i) {
-  const src = (S.media && S.media.sources) || [];
+let clipList = [];
+function openClipBox(i, list) {
+  if (list) clipList = list;
+  const src = clipList;
   if (!src[i]) return;
   clipIdx = i;
   if (!video.paused) video.pause();

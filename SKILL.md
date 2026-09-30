@@ -169,15 +169,39 @@ adjustments. **You** drive the rest, because only you know when the work waits:
 - Never leave it running while you wait on the user: the number is the
   product's speed claim.
 
-**The Mídia panel** (left, CapCut-style) has two shelves:
-- **Projeto:** the raw footage folder, plus this edit's images in `<edit>/media/`.
-- **Marcas:** the brand-logo library in `<skill>/library/logos/`.
+**Footage vs. supporting material — two different places.**
 
-Every upload is logged to `<edit>/preview_media.json`, and `watch_edits.py`
-announces it. A new raw video → transcribe it and fold it into the
-inventory/EDL. An image → it is a candidate insert, and it outranks any search
-for the same subject. A brand logo → use that exact file whenever the brand is
-named. Delete `preview_media.json` once you have taken the items into account.
+- **Fase 1 → Mídia card = footage to CUT only.** The speaker's recordings, in
+  story order (drag to reorder). Every video there is raw footage: transcribe
+  it and fold it into the inventory/EDL. The **Marcas** shelf (the global
+  brand-logo library, `<skill>/library/logos/`) is reachable here too.
+- **Fase 2 → "Mídia da edição" card = supporting material.** Extra images and
+  videos — official site clips, B-roll, screenshots, other people's videos the
+  user wants to reference. They live in the project folder's **`assets/`**
+  (anything dropped there in Finder shows up too; legacy `<edit>/media/`
+  images count as well). Each has a **role** and an optional note, kept in
+  `<edit>/assets.json`:
+  - **`use` — Usar no vídeo:** you may place it (stage `mediaPanel`, `phone`,
+    scene background, inserts, split screen). It outranks any search for the
+    same subject.
+  - **`ref` — Só referência:** watch it for style, pacing, motion, graphic
+    ideas. **Never** put it on screen.
+  - The note is an instruction in the user's words ("usar quando eu falar de
+    segurança") — follow it.
+
+Every upload and role change is logged to `<edit>/preview_media.json` and
+`watch_edits.py` announces it; delete the file once handled.
+
+**At the start of Fase 2, before the scene plan**, run
+`uv run python helpers/asset_inventory.py <edit> --sheets`: it lists every
+asset with role/note/duration, writes `<edit>/assets_index.md`, makes a
+contact sheet per video (read them — you cannot place a clip you have not
+seen) and copies the `use` assets into `remotion/public/assets/`. Then name,
+in the scene plan, which asset goes on which beat (and which `ref` inspired
+what). **Credit** third-party material on screen (`credit: "Fonte: OpenAI"` on
+`mediaPanel`); if an asset's origin is unclear, say so before using it — the
+publisher answers for the rights, so flag, don't guess.
+
 Logo rules (library first, never altered, archive official finds) are in the
 track reference under "Brand logos". The library ships pre-seeded with ~46
 tech/AI marks (OpenAI, Anthropic/Claude, Google/Gemini, Microsoft, Meta,

@@ -54,20 +54,32 @@
        Fase 2) next to the player. Bottom: transport + timeline, full width. -->
   <div id="stage" class="stage">
   <div class="ws-top">
-    <!-- Mídia (CapCut-style bin): raw footage, this edit's images, brand library.
+    <!-- Mídia (CapCut-style bin). Fase 1: only the footage to CUT ("Gravações")
+         + the brand library. Fase 2: "Mídia da edição" — support videos and
+         images, each with a role (use = the agent may place it; ref = style
+         reference only, never placed) + the same brand library.
          Drop files anywhere on it. Built by renderMedia() in app.js; the agent
          hears about every upload through preview_media.json. -->
     <aside id="mediaPanel" class="media-panel glass">
       <div class="media-head">
-        <span class="group-title">Mídia</span>
-      </div>
-      <div class="media-tabs">
-        <button class="media-tab active" data-shelf="project">Projeto</button>
-        <button class="media-tab" data-shelf="library">Marcas</button>
+        <span id="mediaTitle" class="group-title">Mídia</span>
+        <div class="p2-switch hidden" role="tablist" aria-label="Painel da Fase 2">
+          <button data-p2="style" role="tab">Estilo</button>
+          <button data-p2="media" role="tab">Mídia da edição</button>
+        </div>
+        <div class="media-tabs">
+          <button class="media-tab active" data-shelf="project">Gravações</button>
+          <button class="media-tab" data-shelf="asset">Vídeos e imagens</button>
+          <button class="media-tab" data-shelf="library">Marcas</button>
+        </div>
       </div>
       <div id="mediaDrop" class="media-drop">
         <input id="mediaInput" type="file" multiple hidden>
         <button id="mediaImport" class="btn primary small">+ Importar</button>
+        <div id="assetRoleDefault" class="role-seg hidden" role="radiogroup" aria-label="Importar como">
+          <button type="button" data-role="use" role="radio">Usar no vídeo</button>
+          <button type="button" data-role="ref" role="radio">Só referência</button>
+        </div>
         <span id="mediaHint" class="media-hint">ou arraste arquivos aqui</span>
       </div>
       <form id="logoForm" class="logo-form hidden">
@@ -98,6 +110,11 @@
     <section id="styleSetup" class="setup ws-card glass hidden">
       <div class="setup-inner">
         <div class="setup-head">
+          <!-- same switch as in the Mídia card: Estilo ⇄ Mídia da edição -->
+          <div class="p2-switch" role="tablist" aria-label="Painel da Fase 2">
+            <button data-p2="style" role="tab">Estilo</button>
+            <button data-p2="media" role="tab">Mídia da edição</button>
+          </div>
           <h2>Como vamos montar a Fase 2?</h2>
         </div>
 

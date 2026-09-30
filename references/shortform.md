@@ -586,10 +586,13 @@ licensing, prints license+author), then `google_images.py` (needs
 `GOOGLE_API_KEY`+`GOOGLE_CSE_ID`, mind rights — pass `--rights cc`, flag
 licensing to the user for logos/celebrities). Keep photographer credits.
 
-**The user's own images come first.** Files dropped into the preview's **Mídia →
-Projeto** land in `<edit>/media/` and are announced by `watch_edits.py`. They
-are the user saying "use this here": prefer them over any search for the same
-subject.
+**The user's own material comes first.** Assets from the Fase-2 **"Mídia da
+edição"** card (`<project>/assets/`, role `use`) are the user saying "use this
+here": prefer them over any search for the same subject. Show a video asset
+with the stage `mediaPanel` component (behind the speaker, muted, with
+`credit`), or as a scene background / split-screen insert. Role `ref` assets
+are never placed — they inform the look. See SKILL.md → "Footage vs.
+supporting material".
 
 ### Brand logos: library first, never altered
 

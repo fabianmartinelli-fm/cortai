@@ -1727,7 +1727,8 @@ button.tl-chip:disabled { cursor: default; }
 /* On Fase 2 the style card is what the user is working in: give it height by
    capping the timeline lower on short screens (it scrolls inside). */
 @media (max-height: 950px) {
-  .stage:has(#styleSetup:not(.hidden)) .editor-col { max-height: 32vh; }
+  .stage:has(#styleSetup:not(.hidden)) .editor-col,
+  .stage.p2 .editor-col { max-height: 32vh; }
 }
 /* element names wrap instead of clipping in the narrower right column */
 .setup-side .chk-name { white-space: normal; line-height: 1.25; }
@@ -1923,3 +1924,139 @@ button.tl-chip:disabled { cursor: default; }
   outline: none;
 }
 .chk-sub textarea:focus { border-color: rgba(139, 92, 246, 0.5); }
+
+/* ---------- Fase 2: Estilo ⇄ Mídia da edição ----------
+   One switch, drawn in both cards' heads, so flipping never moves it. */
+.p2-switch {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  width: max-content;
+}
+.p2-switch button {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  padding: 5px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.p2-switch button:hover { color: var(--text); }
+.p2-switch button.on { color: var(--text); background: rgba(139, 92, 246, 0.26); }
+.setup-head .p2-switch { margin-bottom: 8px; }
+/* title/switch and the shelf tabs share one row: the grid gets the height */
+.media-head { gap: 10px; flex-wrap: wrap; }
+.media-head .media-tabs { flex: 0 1 300px; margin-left: auto; }
+.media-tab { padding: 5px 10px; white-space: nowrap; }
+.media-drop { padding: 9px; }
+.setup-head { min-width: 0; }
+
+/* role toggle: "Usar no vídeo" (brand) vs "Só referência" (slate) */
+.role-seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.32);
+}
+.role-seg button {
+  flex: 1 1 0;
+  min-width: 0;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--dim);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 0.15s, color 0.15s;
+}
+.role-seg button:hover { color: var(--text); }
+.role-seg button[data-role="use"][aria-checked="true"] { color: #fff; background: rgba(139, 92, 246, 0.42); }
+.role-seg button[data-role="ref"][aria-checked="true"] { color: #e6ebf3; background: rgba(148, 163, 184, 0.28); }
+.media-drop { flex-wrap: wrap; }
+.media-drop .role-seg { flex: 0 0 auto; }
+.media-drop .role-seg button { flex: 0 0 auto; padding: 4px 9px; }
+
+.asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 10px; }
+.asset-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid var(--stroke);
+}
+/* a reference never lands in the video: dashed rim, muted frame */
+.asset-card[data-role="ref"] { border-style: dashed; border-color: rgba(148, 163, 184, 0.35); }
+.asset-media { position: relative; aspect-ratio: 16 / 9; background: #070b17; }
+.asset-thumb { width: 100%; height: 100%; display: block; object-fit: cover; transition: filter 0.2s; }
+img.asset-thumb { object-fit: contain; }
+.asset-card[data-role="ref"] .asset-thumb { filter: saturate(0.35) brightness(0.78); }
+.asset-media .media-play { top: 50%; }
+.asset-card:hover .media-play { opacity: 1; background: var(--brand); transform: translate(-50%, -50%) scale(1.06); }
+.asset-card:hover .media-del,
+.asset-card:focus-within .media-del { opacity: 1; }
+.asset-dur,
+.asset-tag {
+  position: absolute;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(6, 10, 22, 0.8);
+  color: var(--text);
+}
+.asset-dur { right: 6px; bottom: 6px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
+.asset-dur:empty { display: none; }
+.asset-tag { left: 6px; top: 6px; text-transform: uppercase; letter-spacing: 0.9px; font-size: 9px; background: rgba(139, 92, 246, 0.85); color: #fff; }
+.asset-card[data-role="ref"] .asset-tag,
+.asset-tag.ref { background: rgba(71, 85, 105, 0.92); }
+.asset-tag.static { position: static; flex: 0 0 auto; }
+.asset-body { display: flex; flex-direction: column; gap: 6px; padding: 8px 9px 9px; min-width: 0; }
+.asset-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.asset-meta { font-size: 10.5px; color: var(--dim); margin-top: -4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.asset-note {
+  width: 100%;
+  font-family: inherit;
+  font-size: 11.5px;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  padding: 6px 8px;
+  outline: none;
+  user-select: text;
+  transition: border-color 0.2s;
+}
+.asset-note::placeholder { color: rgba(139, 148, 163, 0.75); }
+.asset-note:focus { border-color: rgba(139, 92, 246, 0.55); }
+.asset-note.saved { border-color: rgba(9, 181, 183, 0.7); }
+.asset-empty { display: flex; flex-direction: column; gap: 9px; font-size: 12px; line-height: 1.5; color: var(--dim); max-width: 520px; }
+.asset-empty-role { display: flex; align-items: baseline; gap: 9px; }
+.asset-empty-role .asset-tag { min-width: 82px; text-align: center; }
+.asset-warn { color: #f5b942; }
+.media-foot { font-size: 11px; margin-top: auto; }
+
+/* keyboard: every control in the Mídia card shows where focus is */
+.p2-switch button:focus-visible,
+.role-seg button:focus-visible,
+.media-tab:focus-visible,
+.media-play:focus-visible,
+.media-del:focus-visible { outline: 2px solid var(--brand-light); outline-offset: 2px; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .asset-card:hover .media-play { transform: translate(-50%, -50%); }
+}

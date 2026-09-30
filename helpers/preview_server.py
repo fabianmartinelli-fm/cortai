@@ -24,6 +24,9 @@ Routes:
   /api/save     POST    body → <edit>/preview_edits.json (atomic), or
                         <edit>/preview_style.json when body.type=="style-setup",
                         <edit>/preview_post.json when body.type=="post-edits"
+  /api/media    GET     raw sources + project media + "assets" (Mídia da edição, Fase 2)
+  /api/upload   POST    ?scope=source|project|library|asset — asset → <project>/assets/
+  /api/assets   POST    {"path","role"?,"note"?} → <edit>/assets.json (+ event for the agent)
   /api/export   POST    copy the final render next to the raw footage — opens the
                         OS save dialog in that folder ("Salvar vídeo", Fase 2)
 
@@ -47,6 +50,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import asset_inventory as assets_lib  # noqa: E402  (stdlib-only sibling helper)
 import brand_library  # noqa: E402  (stdlib-only sibling helper)
 import timer as edit_timer  # noqa: E402  (stdlib-only sibling helper)
 
@@ -261,6 +265,9 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/media/remove":
             self._media_remove()
             return
+        if route == "/api/assets":
+            self._asset_meta()
+            return
         if route == "/api/process":
             self._process()
             return
@@ -350,8 +357,11 @@ class Handler(BaseHTTPRequestHandler):
         if body is None:
             return
         scope = body.get("scope")
-        base = self._raw_dir() if scope == "source" else self.root / "media" if scope == "project" else None
-        p = self._safe(base, Path(str(body.get("name", ""))).name) if base else None
+        if scope == "asset":  # by path relative to the project folder (assets/… or edit/media/…)
+            p = assets_lib.resolve(self.root, self._raw_dir(), str(body.get("path", "")))
+        else:
+            base = self._raw_dir() if scope == "source" else self.root / "media" if scope == "project" else None
+            p = self._safe(base, Path(str(body.get("name", ""))).name) if base else None
         if not p or not p.is_file():
             self._json({"error": "arquivo não encontrado"}, 404)
             return
@@ -375,7 +385,30 @@ class Handler(BaseHTTPRequestHandler):
             setup = self._setup()
             setup["order"] = [n for n in setup.get("order", []) if n != p.name]
             self._write_json("project_setup.json", setup)
+        elif scope == "asset":
+            assets_lib.drop_meta(self.root, str(body.get("path", "")))
         self._json({"ok": True, "movedTo": where})
+
+    def _asset_meta(self) -> None:
+        """POST /api/assets {"path", "role"?, "note"?} — set an asset's role/note and tell the agent."""
+        body = self._read_body()
+        if body is None:
+            return
+        rel = str(body.get("path", ""))
+        p = assets_lib.resolve(self.root, self._raw_dir(), rel) if rel else None
+        if not p or not p.is_file() or not assets_lib.kind_of(p):
+            self._json({"error": "material não encontrado"}, 404)
+            return
+        role, note = body.get("role"), body.get("note")
+        if role is not None and role not in assets_lib.ROLES:
+            self._json({"error": 'role precisa ser "use" ou "ref"'}, 400)
+            return
+        if note is not None and not isinstance(note, str):
+            self._json({"error": "note precisa ser texto"}, 400)
+            return
+        e = assets_lib.update_meta(self.root, rel, role=role, note=note.strip() if note is not None else None)
+        self._media_event({"scope": "asset-meta", "path": rel, "role": e["role"], "note": e["note"]})
+        self._json({"ok": True, "path": rel, "role": e["role"], "note": e["note"]})
 
     def _process(self) -> None:
         """"Processar vídeos": hand the ordered footage + format to the agent."""
@@ -415,11 +448,16 @@ class Handler(BaseHTTPRequestHandler):
                     "url": f"/library/logos/{quote(e['file'])}"}
                    for s, e in sorted(brand_library.load().items())
                    if (brand_library.LOGOS / e["file"]).exists()]
-        self._json({"rawDir": str(raw), "sources": sources, "project": project, "library": library,
-                    "setup": setup})
+        assets = []
+        for a in assets_lib.list_assets(self.root, raw):
+            url = (f"/media/media/{quote(a['name'])}" if a["path"].startswith(assets_lib.LEGACY)
+                   else f"/raw/{quote(a['path'])}")
+            assets.append({k: v for k, v in {**a, "url": url}.items() if k != "abs"})
+        self._json({"rawDir": str(raw), "sources": sources, "project": project, "assets": assets,
+                    "library": library, "setup": setup})
 
     def _upload(self) -> None:
-        """Raw body upload, streamed to disk. ?scope=source|project|library
+        """Raw body upload, streamed to disk. ?scope=source|project|library|asset (asset: &role=use|ref)
         &filename=…  (+ &name=…&aliases=… for library)."""
         q = {k: v[0] for k, v in parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "").items()}
         scope = q.get("scope", "project")
@@ -445,6 +483,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": "vídeo bruto precisa ser MP4, MOV, M4V, MKV ou WEBM"}, 400)
                 return
             dest_dir = self._raw_dir()
+        elif scope == "asset":
+            if ext not in assets_lib.VIDEO_EXT | assets_lib.IMAGE_EXT:
+                self._drain(length)
+                self._json({"error": "material de apoio precisa ser vídeo (MP4, MOV, M4V, MKV, WEBM) ou imagem (PNG, JPG, WEBP, GIF, SVG)"}, 400)
+                return
+            dest_dir = self._raw_dir() / "assets"
         else:
             dest_dir = self.root / "media"
         dest_dir.mkdir(parents=True, exist_ok=True)
@@ -467,6 +511,13 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "upload interrompido"}, 400)
             return
         tmp.replace(dest)
+        if scope == "asset":
+            role = q.get("role") if q.get("role") in assets_lib.ROLES else "use"
+            rel = dest.relative_to(self._raw_dir()).as_posix()
+            assets_lib.update_meta(self.root, rel, role=role)
+            self._media_event({"scope": "asset", "file": str(dest), "path": rel, "role": role})
+            self._json({"ok": True, "path": str(dest), "asset": rel, "role": role})
+            return
         self._media_event({"scope": scope, "file": str(dest)})
         self._json({"ok": True, "path": str(dest)})
 

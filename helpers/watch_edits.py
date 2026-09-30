@@ -162,12 +162,13 @@ def post_digest(p: Path) -> str:
 
 
 def media_digest(p: Path) -> str:
-    """Files dropped into the preview's Mídia panel."""
+    """Files dropped into the preview's Mídia panel (Fase 1 footage, Fase 2 assets) and asset role/note edits."""
     try:
         items = json.loads(p.read_text()).get("items") or []
     except (OSError, json.JSONDecodeError) as e:
         return f"preview_media.json ilegível ({e.__class__.__name__})"
     out = ["MÍDIA ADICIONADA NO PREVIEW:"]
+    assets = False
     for it in items:
         sc = it.get("scope")
         if sc == "library":
@@ -175,8 +176,20 @@ def media_digest(p: Path) -> str:
             out.append(f"  · marca na biblioteca: {it.get('name')}{al} → use EXATAMENTE este arquivo quando a marca for citada")
         elif sc == "source":
             out.append(f"  · vídeo bruto novo: {it.get('file')} → transcreva e inclua no inventário/EDL se fizer parte da edição")
+        elif sc == "asset":
+            assets = True
+            papel = "só referência (assista para inspirar estilo/movimento, NUNCA insira)" if it.get("role") == "ref" else "usar no vídeo"
+            out.append(f"  · MATERIAL DE APOIO adicionado (Fase 2): {Path(str(it.get('file'))).name} — papel: {papel}")
+        elif sc == "asset-meta":
+            assets = True
+            papel = "só referência" if it.get("role") == "ref" else "usar no vídeo"
+            nota = f' · nota: "{it["note"]}"' if it.get("note") else ""
+            out.append(f"  · material de apoio alterado: {it.get('path')} — papel: {papel}{nota}")
         else:
             out.append(f"  · imagem/clipe desta edição: {it.get('file')} → candidato a insert/tela dividida")
+    if assets:
+        out.append("  → inventarie com asset_inventory.py <edit> --sheets antes do plano de cenas"
+                   " (papel 'usar' = pode entrar no vídeo; 'referência' = só olhar; a nota diz QUANDO usar)")
     out.append("  → depois de considerar, apague preview_media.json")
     return "\n".join(out)
 
