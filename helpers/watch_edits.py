@@ -89,7 +89,7 @@ def style_digest(p: Path) -> str:
         k for k, v in (d.get("elements") or {}).items() if v
     ]
     head = (
-        "TROCA DE ESTILO NO PREVIEW ({}) — REFAÇA a Fase 2 assim:"
+        "SALVAR E REFAZER A FASE 2 ({}) — é o GO: rode o diretor (references/director.md) num subagente Opus 5.5 com corte + estilo + Mídia da edição, meça, renderize e ENTREGUE sem pedir aprovação; o roteiro vai junto com o vídeo. Picks:"
         if d.get("rerender")
         else "ESTILO ESCOLHIDO NO PREVIEW ({}) — monte a Fase 2 assim:"
     ).format(d.get("savedAt", ""))
