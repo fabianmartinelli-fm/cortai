@@ -132,6 +132,20 @@ Priority when an item fails: **move → resize → makeRoom → split → front 
 - **Drop** it when none of the above works; a missing graphic costs less than an
   unreadable one.
 
+**Scale — objects must breathe (client feedback: "ficaram apertados").** A
+behind object is a set piece, not a sticker: give it the full free zone, and let
+its non-essential parts run behind the speaker rather than shrinking it to fit
+beside him. Minimums at 1080 wide: a 3D object ≥ 45% of the frame width or
+height; a panel ≥ 60% of the width; key numbers ≥ 120px; one idea per panel
+(split a dense panel into two sequential ones instead of packing it). If the
+only way to pass the occlusion budget is to make it small, change the idea
+(front, another zone, a hero word) — never ship a cramped object.
+
+**Fase-2 media the user marked "usar" is a directive.** Each one gets a beat,
+≥ 2.5s, big (a `mediaPanel` ≥ 70% of the width, cropped to its subject when
+the clip is 16:9 with a small subject), with credit. Report any asset left out
+and why; never drop one silently.
+
 Always: never over the face or mouth · never in the caption band · **one heavy
 element at a time** (heavy = any `3d`, `info`, `ui` panel, `mediaPanel`,
 `heroWord`; captions and light effects are not heavy) · never under the right

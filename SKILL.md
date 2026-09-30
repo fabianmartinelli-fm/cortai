@@ -181,9 +181,12 @@ adjustments. **You** drive the rest, because only you know when the work waits:
   images count as well). Each has a **role** and an optional note, kept in
   `<edit>/assets.json`. Its **Marcas** shelf is the global brand-logo library
   (`<skill>/library/logos/`) — logos are edit material, so they live only here:
-  - **`use` — Usar no vídeo:** you may place it (stage `mediaPanel`, `phone`,
-    scene background, inserts, split screen). It outranks any search for the
-    same subject.
+  - **`use` — Usar no vídeo:** a DIRECTIVE, not an option. The user chose it;
+    every `use` asset gets a place on its best beat (stage `mediaPanel`,
+    `phone`, scene background, insert, split screen), big enough to be read,
+    long enough to register (≥ 2.5s), with its credit. If no beat fits, say
+    which asset stayed out and why — never drop one silently. It outranks any
+    search for the same subject.
   - **`ref` — Só referência:** watch it for style, pacing, motion, graphic
     ideas. **Never** put it on screen.
   - The note is an instruction in the user's words ("usar quando eu falar de
