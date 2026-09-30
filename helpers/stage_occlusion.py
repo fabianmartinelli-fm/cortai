@@ -323,7 +323,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Speaker-silhouette occlusion of stage items and hero words")
     ap.add_argument("edit", type=Path, nargs="?", help="edit folder (contains remotion/)")
     ap.add_argument("--items", help="comma-separated stage indices (default: all)")
-    ap.add_argument("--samples", type=int, default=3)
+    ap.add_argument("--samples", type=int, default=7)
     ap.add_argument("--workers", type=int, default=3, help="parallel still renders")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
