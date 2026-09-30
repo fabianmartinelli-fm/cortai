@@ -22,11 +22,13 @@ const REG: Record<string, Record<string, React.FC<StageComponentProps>>> = {'3d'
 
 const MATTE: string | undefined = (editData as {matte?: {src: string}}).matte?.src;
 
-export type PlaygroundProps = {items: StageItem[]; background?: 'video' | 'dark' | 'light'; videoFrom?: number};
+export type PlaygroundProps = {items: StageItem[]; background?: 'video' | 'dark' | 'light' | 'none'; videoFrom?: number};
 
 // With background "video", items get the REAL silhouette of the speaker in
 // that frame of cut.mp4 (raw framing, no camera), so behind-aware layouts can
-// be checked here too.
+// be checked here too. Background "none" = fully transparent canvas (no video,
+// no matte, no fill) but the same live person data: stage_occlusion.py renders
+// the item alone as a PNG with alpha and compares it to the silhouette.
 const Host: React.FC<{it: StageItem; total: number; C: React.FC<StageComponentProps>; from: number; videoFrom: number; live: boolean}> = ({it, total, C, from, videoFrom, live}) => {
   const {fps, width, height} = useVideoConfig();
   const f = useCurrentFrame();
@@ -62,7 +64,7 @@ const Host: React.FC<{it: StageItem; total: number; C: React.FC<StageComponentPr
 export const StagePlayground: React.FC<PlaygroundProps> = ({items, background = 'video', videoFrom = 300}) => {
   const {fps} = useVideoConfig();
   return (
-    <AbsoluteFill style={{background: background === 'light' ? '#e9e6e1' : '#0b0d12'}}>
+    <AbsoluteFill style={{background: background === 'none' ? 'transparent' : background === 'light' ? '#e9e6e1' : '#0b0d12'}}>
       {background === 'video' ? <AbsoluteFill><OffthreadVideo src={staticFile('cut.mp4')} startFrom={videoFrom} muted /></AbsoluteFill> : null}
       {[...items.filter((it) => (it.depth ?? 'front') === 'behind'), ...items.filter((it) => (it.depth ?? 'front') !== 'behind')].map((it, i, arr) => {
         const C = REG[it.kind]?.[it.component];
@@ -76,7 +78,7 @@ export const StagePlayground: React.FC<PlaygroundProps> = ({items, background = 
             <AbsoluteFill><OffthreadVideo src={staticFile(MATTE)} transparent startFrom={videoFrom} muted /></AbsoluteFill>
           ) : null}
           <Sequence from={from} durationInFrames={total} layout="none">
-            <Host it={it} total={total} C={C} from={from} videoFrom={videoFrom} live={background === 'video'} />
+            <Host it={it} total={total} C={C} from={from} videoFrom={videoFrom} live={background === 'video' || background === 'none'} />
           </Sequence>
           </React.Fragment>
         );

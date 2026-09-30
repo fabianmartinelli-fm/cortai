@@ -487,7 +487,10 @@ every delegation and state the plan with a cost estimate first.
 # PHASE 2 — read the track reference (after the gate)
 
 The cut is approved and the user picked the style in the UI (`preview_style.json`)
-→ load **one** file and build exactly what was picked:
+→ **read `references/director.md` first** (the director's pass: theme, beat map,
+scene plan for approval, depth/placement measured per item, hero words,
+lettering, motion, transitions, sound, light, retention, pre-delivery
+checklist), then load **one** track file and build exactly what was picked:
 
 - **Vertical / Reels / TikTok / Shorts → read `references/shortform.md`.** Karaoke captions, static hook headline, dynamic camera, inserts, behind-the-subject, SFX, soundtrack.
 - **Horizontal / YouTube / tutorial / vlog → read `references/longform.md`.** Retention cut is there too (read it BEFORE Phase 1 on longform jobs), B-roll, lower-thirds, chapter cards, callouts, .srt + chapters, soundtrack.

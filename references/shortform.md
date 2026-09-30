@@ -508,13 +508,12 @@ close-up has almost no headroom, and cards behind the head lost their middle):
 
 - `makeRoom` (default on) opens the camera to 1.0× while an item is up, easing
   over 8 frames. That is what frees the band above the head.
-- **Default is `behind`, for everything** — the client asked for it explicitly:
-  objects and panels live in the room BEHIND the speaker and the head and
-  shoulders pass in front of them. That overlap is the effect; it must be
-  visible. What must stay readable (numbers, labels, card text) is laid out by
-  the component in the free space around `person.hull`, never under the
-  silhouette. `front` only for something that genuinely sits on the glass
-  (a notification, a cursor).
+- **Depth is decided per item and MEASURED, never a default** — see
+  `references/director.md` → "Depth & placement". Behind only when the
+  silhouette covers ≤ ~20–25% of the item and none of its essential text on
+  the worst frame (`helpers/stage_occlusion.py <edit>` measures it); otherwise
+  move it, resize it, open the camera, split the window, bring it to the front
+  — or drop it.
 - **3D objects → `behind`**, in the top band or on the two SIDES of the head
   (`{x:-40,y:330,w:420,h:640}` and `{x:700,…}`): the hair and shoulders
   overlapping them is the depth effect. A comparison of two things splits into

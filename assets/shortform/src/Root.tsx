@@ -20,7 +20,7 @@ export const RemotionRoot: React.FC = () => {
     <Composition
       id="StagePlayground"
       component={StagePlayground}
-      durationInFrames={300}
+      durationInFrames={3600}
       fps={editData.fps}
       width={editData.width}
       height={editData.height}
