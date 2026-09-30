@@ -171,7 +171,9 @@ const Glyph: React.FC<{
     letterSpacing: `${l.ls}em`,
     WebkitTextStroke: `${Math.max(2, size * 0.008)}px currentColor`,
   };
-  const sweepOn = sweep >= 0 && sweep <= 1;
+  // project-local: off. In `remotion render` (not `still`) the sweep's background-clip:text
+  // on these 3D layers repaints as a full rectangle (a bright slab crossing the glyph).
+  const sweepOn = false && sweep >= 0 && sweep <= 1;
   return (
     <div
       style={{

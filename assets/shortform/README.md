@@ -257,6 +257,7 @@ use each resource is in `references/shortform.md` → "Stage". Any render with a
 | `checklist` | `{title?, steps:[{text, sub?, at}]}` |
 | `chatInput` | `{placeholder?, text, at, sendAt?, typeSpeed?}` |
 | `phone` | `{src, at, tilt?, startFrom?}` (image or video in public/) |
+| `mediaPanel` | `{src, at?, startFrom?, muted?(true), title?, credit?, fit?, aspect?, crop?:{x,y,w,h} (0–1 rect of the source that fills the picture), srcAspect?(16/9), fill?, push?(0.05), anchorY?, bg?, scrimTop?}` — "Mídia da edição" clip/image. Default: framed panel behind the speaker, largest clear placement. `fill: true` = full-bleed B-roll cutaway (depth `front`, region = frame, `makeRoom: false`, hard exit): `crop` the subject to 9:16; `fit: "contain"` + `anchorY` + `bg` (the clip's own backdrop colour) when the subject is wider than 9:16; bottom scrim keeps captions readable; title/credit chips sit at y 236 |
 | `badge` | `{text, logoSrc?, at, icon?}` — logo on a light plate, never recoloured |
 | `sceneText` | `{text, accent?, at?}` — the user's on-screen line as a card rising from behind the head |
 | `heroWord` | `{text, style?: 'impact'\|'serif'\|'outline', accent?: bool, tilt?: bool}` — mounted by `captions.hero`, rarely by hand |
