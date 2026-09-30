@@ -2060,3 +2060,6 @@ img.asset-thumb { object-fit: contain; }
 @media (prefers-reduced-motion: reduce) {
   .asset-card:hover .media-play { transform: translate(-50%, -50%); }
 }
+
+/* a hidden shelf tab or tab bar must really disappear (display:flex wins over [hidden]) */
+.media-tabs[hidden], .media-tab[hidden] { display: none; }

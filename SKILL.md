@@ -173,14 +173,14 @@ adjustments. **You** drive the rest, because only you know when the work waits:
 
 - **Fase 1 → Mídia card = footage to CUT only.** The speaker's recordings, in
   story order (drag to reorder). Every video there is raw footage: transcribe
-  it and fold it into the inventory/EDL. The **Marcas** shelf (the global
-  brand-logo library, `<skill>/library/logos/`) is reachable here too.
+  it and fold it into the inventory/EDL. Nothing else lives there.
 - **Fase 2 → "Mídia da edição" card = supporting material.** Extra images and
   videos — official site clips, B-roll, screenshots, other people's videos the
   user wants to reference. They live in the project folder's **`assets/`**
   (anything dropped there in Finder shows up too; legacy `<edit>/media/`
   images count as well). Each has a **role** and an optional note, kept in
-  `<edit>/assets.json`:
+  `<edit>/assets.json`. Its **Marcas** shelf is the global brand-logo library
+  (`<skill>/library/logos/`) — logos are edit material, so they live only here:
   - **`use` — Usar no vídeo:** you may place it (stage `mediaPanel`, `phone`,
     scene background, inserts, split screen). It outranks any search for the
     same subject.

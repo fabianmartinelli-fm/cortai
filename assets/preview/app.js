@@ -2599,12 +2599,12 @@ function mediaCard(url, name, sub, opts = {}) {
 const mb = (n) => `${(n / 1048576).toFixed(n > 1048576 * 10 ? 0 : 1)} MB`;
 const fmtDur = (s) => { s = Math.floor(s || 0); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-// The shelf on screen. "Gravações" (footage to cut) is Fase 1 only and
-// "Vídeos e imagens" (Mídia da edição) is Fase 2 only; "Marcas" is in both —
-// so the same click on the first tab means the right shelf in either phase.
+// The shelf on screen. Fase 1 has ONE shelf, "Gravações" (the footage to cut)
+// — logos are edit material, so "Marcas" lives only in Fase 2, next to
+// "Vídeos e imagens" (Mídia da edição).
 function mediaShelf() {
-  if (S.mediaShelf === 'library') return 'library';
-  return S.tab === 2 ? 'asset' : 'project';
+  if (S.tab !== 2) return 'project';
+  return S.mediaShelf === 'library' ? 'library' : 'asset';
 }
 
 // Mídia da edição: one card per support video/image. The role toggle and the
@@ -2658,8 +2658,10 @@ function renderMedia() {
   const p2 = S.tab === 2;
   document.querySelectorAll('.media-tab').forEach((t) => {
     t.classList.toggle('active', t.dataset.shelf === shelf);
-    t.hidden = t.dataset.shelf === (p2 ? 'project' : 'asset');
+    t.hidden = t.dataset.shelf === 'project';
   });
+  // Fase 1: a single shelf needs no tabs
+  document.querySelector('.media-tabs').hidden = !p2;
   const lib = shelf === 'library';
   $('mediaInput').accept = lib ? 'image/png,image/svg+xml,image/webp,image/jpeg' : 'video/*,image/*';
   $('mediaHint').textContent = lib ? 'ou arraste a logo oficial (PNG/SVG) aqui'
