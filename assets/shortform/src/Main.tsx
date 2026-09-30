@@ -31,6 +31,7 @@ import track from '../public/track.json';
 import segData from '../public/segments.json';
 import editData from '../public/edit-data.json';
 import {CustomGraphics} from './CustomGraphics';
+import {Stage} from './Stage';
 import {StackedCaptions} from './StackedCaptions';
 import {ScatterCaptions} from './ScatterCaptions';
 import {SimpleCaptions, SIMPLE_VARIANTS} from './SimpleCaptions';
@@ -108,13 +109,34 @@ export const Sfx: React.FC<{src: string; volume?: number}> = ({src, volume = 0.0
 );
 
 // ============ DYNAMIC CAMERA (hard zoom on cuts + push-in + eye tracking) ======
+// 0…1: how far the camera is opened for a stage item (`stage[].makeRoom`,
+// default true). Eases over 8 frames at both ends; +1 = OffthreadVideo lag.
+type RoomItem = {start: number; end: number; makeRoom?: boolean};
+const ROOM_ITEMS = ((editData as {stage?: RoomItem[]}).stage ?? []).filter((it) => it.makeRoom !== false);
+function roomFactor(frame: number, fps: number): number {
+  let r = 0;
+  for (const it of ROOM_ITEMS) {
+    const a = Math.round(it.start * fps) + 1;
+    const b = Math.round(it.end * fps) + 1;
+    const v = Math.min(
+      interpolate(frame, [a - 8, a], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic)}),
+      interpolate(frame, [b - 8, b], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}),
+    );
+    r = Math.max(r, v);
+  }
+  return r;
+}
+
 // src defaults to the base cut. frameOffset lets a windowed layer (e.g. a person
 // matte inside a <Sequence>) use the GLOBAL frame for the camera math so it stays
 // aligned with the base. transparent enables ProRes alpha (person matte).
 // children render inside the same transformed space.
-export const DynamicVideo: React.FC<{src?: string; frameOffset?: number; transparent?: boolean; children?: React.ReactNode}> = ({
+// startFrom: first frame of `src` to play — a full-length person matte mounted
+// inside a window starts at the window, not at its own frame 0.
+export const DynamicVideo: React.FC<{src?: string; frameOffset?: number; startFrom?: number; transparent?: boolean; children?: React.ReactNode}> = ({
   src = 'cut.mp4',
   frameOffset = 0,
+  startFrom = 0,
   transparent = false,
   children,
 }) => {
@@ -147,6 +169,15 @@ export const DynamicVideo: React.FC<{src?: string; frameOffset?: number; transpa
     ty = cam.targetY * height - cy * height * S;
     tx = clamp(tx, width - width * S, 0); // never reveal an edge
     ty = clamp(ty, height - height * S, 0);
+
+    // make room: while a stage item is up, open to the widest framing so the
+    // band above the head is free for it (a close-up at 1.2× leaves no headroom)
+    const room = roomFactor(frame, fps);
+    if (room > 0) {
+      S = S + (1 - S) * room;
+      tx *= 1 - room;
+      ty *= 1 - room;
+    }
   }
 
   return (
@@ -159,7 +190,7 @@ export const DynamicVideo: React.FC<{src?: string; frameOffset?: number; transpa
           transform: `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${S.toFixed(4)})`,
         }}
       >
-        <OffthreadVideo src={staticFile(src)} transparent={transparent} style={{width, height}} />
+        <OffthreadVideo src={staticFile(src)} transparent={transparent} startFrom={startFrom || undefined} muted={src !== 'cut.mp4'} style={{width, height}} />
         {children}
       </div>
     </AbsoluteFill>
@@ -600,7 +631,8 @@ export const Main: React.FC = () => {
   return (
     <AbsoluteFill style={{backgroundColor: 'black'}}>
       {D.soundtrack.enabled ? <Soundtrack /> : null}
-      <DynamicVideo />
+      {/* base video + scene backgrounds + 3D/infographic/UI items + person matte */}
+      <Stage />
       <BehindSubject />
       <Inserts />
       <CustomGraphics />

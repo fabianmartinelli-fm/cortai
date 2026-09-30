@@ -22,6 +22,7 @@ import {
   Easing,
   useCurrentFrame,
   useVideoConfig,
+  spring,
 } from 'remotion';
 import {loadFont} from '@remotion/google-fonts/Poppins';
 import {Sfx} from './Main';
@@ -67,14 +68,110 @@ const LAYOUT = {
 type CutFlash = {at: number; intensity?: number; sfx?: string; volume?: number; kind?: 'beam' | 'white' | 'zoom' | 'glitch'};
 
 export const CustomGraphics: React.FC = () => {
-  const d = editData as {splitInserts?: SplitInsert[]; transitions?: CutFlash[]};
+  const d = editData as {
+    splitInserts?: SplitInsert[];
+    transitions?: CutFlash[];
+    hookScrim?: HookScrimData;
+    sceneTexts?: SceneText[];
+  };
   const splits = d.splitInserts ?? [];
   const flashes = d.transitions ?? [];
   return (
     <>
+      {d.hookScrim ? <HookScrim {...d.hookScrim} /> : null}
       {splits.length ? <SplitScreen items={splits} /> : null}
+      {(d.sceneTexts ?? []).map((t, i) => (
+        <SceneTextCard key={i} {...t} />
+      ))}
       {flashes.length ? <CutFlashes items={flashes} /> : null}
     </>
+  );
+};
+
+// ============ HOOK SCRIM ======================================================
+// Soft darkening at the top while the headline is up, so it reads over a bright
+// wall. On from frame 0 with the headline: the first frame is the cover.
+// Data: `hookScrim: {end, opacity}`.
+type HookScrimData = {end: number; opacity?: number};
+const HookScrim: React.FC<HookScrimData> = ({end, opacity = 0.55}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const e = Math.round(end * fps);
+  const o = interpolate(frame, [e - 6, e], [opacity, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  if (frame > e) return null;
+  return (
+    <AbsoluteFill
+      style={{
+        pointerEvents: 'none',
+        opacity: o,
+        background: 'linear-gradient(180deg, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.75) 22%, rgba(0,0,0,0) 45%)',
+      }}
+    />
+  );
+};
+
+// ============ SCENE TEXTS (textos na tela) ===================================
+// The key line of each beat, written by the user, on a card in the upper zone
+// (face stays clear, captions own the lower third). Data, not JSX:
+// `sceneTexts: [{text, start, end, accent?}]` — seconds on the cut timeline.
+// `accent` is a substring painted in the accent colour (the number, the name).
+type SceneText = {text: string; start: number; end: number; accent?: string; top?: number};
+const SCENE_ACC: string =
+  (editData as {captions?: {accent?: string}}).captions?.accent ?? '#ff5200';
+const SceneTextCard: React.FC<SceneText> = ({text, start, end, accent, top = 250}) => {
+  const {fps} = useVideoConfig();
+  const from = Math.round(start * fps) + VIDEO_LAG;
+  const dur = Math.max(1, Math.round((end - start) * fps));
+  return (
+    <Sequence from={from} durationInFrames={dur} layout="none">
+      <SceneTextInner text={text} accent={accent} total={dur} top={top} />
+    </Sequence>
+  );
+};
+const SceneTextInner: React.FC<{text: string; accent?: string; total: number; top: number}> = ({text, accent, total, top}) => {
+  const f = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const pop = spring({frame: f, fps, config: {damping: 16, stiffness: 210, mass: 0.7}});
+  const out = interpolate(f, [total - 7, total], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const i = accent ? text.indexOf(accent) : -1;
+  const body =
+    i < 0 ? (
+      text
+    ) : (
+      <>
+        {text.slice(0, i)}
+        <span style={{color: SCENE_ACC}}>{accent}</span>
+        {text.slice(i + accent!.length)}
+      </>
+    );
+  return (
+    <AbsoluteFill style={{alignItems: 'center', justifyContent: 'flex-start', paddingTop: top, pointerEvents: 'none'}}>
+      <div
+        style={{
+          maxWidth: 820,
+          background: 'rgba(14,15,19,0.9)',
+          border: '1px solid rgba(255,255,255,0.08)',
+          borderRadius: 26,
+          padding: '22px 38px 26px',
+          fontFamily,
+          fontWeight: 900,
+          fontSize: 54,
+          lineHeight: 1.12,
+          letterSpacing: -1,
+          color: '#fff',
+          textAlign: 'center',
+          boxShadow: '0 22px 60px rgba(0,0,0,0.5)',
+          opacity: Math.min(clamp(pop * 1.4, 0, 1), out),
+          scale: String(0.9 + 0.1 * pop),
+          translate: `0px ${(1 - pop) * 26}px`,
+        }}
+      >
+        {body}
+      </div>
+      <Sequence from={0} durationInFrames={10} layout="none">
+        <Sfx src="whoosh.mp3" volume={0.09} />
+      </Sequence>
+    </AbsoluteFill>
   );
 };
 

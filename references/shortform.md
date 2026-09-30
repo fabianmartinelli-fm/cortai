@@ -164,7 +164,8 @@ An unchecked box is an explicit NO, not a silence. Copy the picks into
 4. **Verify with stills, batched:** `npx remotion still Reels --frame=<n> f.png`
    for the hook still (user approval), then ONE contact sheet for spot checks:
    `contact_sheet.py <render> --times t1 t2 t3 -o sheet.png` — one image, not N.
-5. **Render:** `npx remotion render Reels out/render.mp4`, then loudnorm →
+5. **Render:** `npx remotion render Reels out/render.mp4` (add `--gl=angle` when
+   `stage[]` has a `3d` item, or the 3D canvas renders empty), then loudnorm →
    `edit/final.mp4` (see Soundtrack).
 
 Never edit `src/Main.tsx`. Bespoke graphics go in `src/CustomGraphics.tsx`
@@ -496,9 +497,18 @@ leaked the rug.) ~realtime on Apple Silicon; ProRes 4444, large (~1.4 GB for
 windows where something is behind the person. **Regenerate it after every
 Phase-1 re-render**, like segments.json.
 
-Keep "behind" items away from the face: the upper band above the head, or the
-side the speaker is not facing. `depth: "front"` for anything that must read
-over the body (UI cards, callouts).
+**Placement on a close-up talking head** (measured on a real Reel — a 1.2×
+close-up has almost no headroom, and cards behind the head lost their middle):
+
+- `makeRoom` (default on) opens the camera to 1.0× while an item is up, easing
+  over 8 frames. That is what frees the band above the head.
+- **Text and UI cards → `front`**, compact band `{x:40,y:30,w:1000,h:370–430}`.
+  Behind the head their middle column is simply gone.
+- **3D objects → `behind`**, in the top band or on the two SIDES of the head
+  (`{x:-40,y:330,w:420,h:640}` and `{x:700,…}`): the hair and shoulders
+  overlapping them is the depth effect. A comparison of two things splits into
+  one item per side.
+- Keep the face clear, always. Check one still per item with the real camera.
 
 ### Trocar cenário (optional, Estilo card → `elements.sceneSwap` + `sceneIdea`)
 

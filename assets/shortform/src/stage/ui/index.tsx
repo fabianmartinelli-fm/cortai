@@ -1,0 +1,20 @@
+import type React from 'react';
+import type {StageComponentProps} from '../../Stage';
+import {PinnedComment} from './pinnedComment';
+import {GlassCard} from './glassCard';
+import {Gauge} from './gauge';
+import {Checklist} from './checklist';
+import {ChatInput} from './chatInput';
+import {Phone} from './phone';
+import {Badge} from './badge';
+
+// Registry: component name (edit-data stage[].component) → component.
+export const UI_COMPONENTS: Record<string, React.FC<StageComponentProps>> = {
+  pinnedComment: PinnedComment,
+  glassCard: GlassCard,
+  gauge: Gauge,
+  checklist: Checklist,
+  chatInput: ChatInput,
+  phone: Phone,
+  badge: Badge,
+};

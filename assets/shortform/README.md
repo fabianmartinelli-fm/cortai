@@ -154,3 +154,85 @@ Rules that make it read as a style and not an accident:
   with `paddingBottom = height - bandH - ~96`, and they drop back on their own.
 - The head is re-framed by `VID_ZOOM`/`VID_FOCUS_Y` inside `HookSplitInner`;
   without it the source's headroom leaves a dead gap under the band.
+
+## Stage — cenas, 3D, infográficos e interface (`src/Stage.tsx`)
+
+Optional keys. Leave them out and the video renders exactly as before. When to
+use each resource is in `references/shortform.md` → "Stage". Any render with a
+`3d` item needs `--gl=angle`.
+
+```json
+"matte":  {"src": "fg_full.mov"},
+"scenes": [{"start": 5, "end": 9, "bg": {"kind": "preset", "preset": "studio"},
+            "bgCamera": {"from": {"scale": 1.0}, "to": {"scale": 1.08, "y": 40}},
+            "look": "documentary", "transition": "dissolve", "transitionFrames": 12}],
+"stage":  [{"kind": "3d", "component": "bars", "start": 18.66, "end": 25.9,
+            "depth": "behind", "region": {"x": -40, "y": 330, "w": 420, "h": 640},
+            "makeRoom": true, "props": {…}}],
+"sceneTexts": [{"text": "O Astra custa 5 vezes mais", "start": 23.94, "end": 27.3,
+                "accent": "5 vezes mais", "top": 250}],
+"hookScrim": {"end": 4.0, "opacity": 0.6}
+```
+
+- **`matte`**: full-length person matte (`person_matte.py cut.mp4 -o
+  remotion/public/fg_full.mov`, frame 0 = cut frame 0). Mounted only where
+  something sits behind the person. Regenerate after every Phase-1 re-render.
+- **`scenes[]`**: `bg.kind` = `preset` (`studio` · `grid` · `gradient` ·
+  `space`, free, tinted by the accent) · `image` · `video` · `color`.
+  `bgCamera` moves only the background. `look` = `documentary` · `noir` ·
+  `cool` · `warm` (applied to background + person, eased 8 frames).
+  `transition` = `cut` · `fade` · `wipe` · `dissolve`.
+- **`stage[]`**: `kind` `3d` | `info` | `ui`, `component` from the registry
+  below. Times are seconds on the cut timeline; every `at` inside `props` is
+  absolute too. `depth` `behind` (the speaker is redrawn over it — needs
+  `matte`) or `front` (default). `region` is the px box it draws into (default
+  `{x:60,y:150,w:960,h:760}`). `makeRoom` (default true) opens the camera to
+  1.0× while the item is up, so a close-up has headroom for it.
+- **Placement that works on a close-up talking head** (measured): text and UI
+  cards → `front`, band `{x:40,y:30,w:1000,h:370–430}`. 3D objects → `behind`,
+  either the top band or the two sides of the head
+  (`{x:-40,y:330,w:420,h:640}` / `{x:700,…}`), so the hair and shoulders
+  overlap them.
+- **`sceneTexts[]`**: the user's on-screen lines as a card in the upper zone
+  (`accent` = substring painted in the accent colour).
+- **`hookScrim`**: darkening behind the headline, on from frame 0 (the cover).
+
+### Components
+
+`3d` (React Three Fiber, `src/stage/three`):
+
+| component | props |
+|---|---|
+| `bars` | `{title?, unit?, max?, groups:[{label?, bars:[{name, value, display?, color?, highlight?, at?}]}]}` — each group scaled by its own max; one group fills a narrow side region |
+| `coins` | `{count?(12), counterFrom?(0), counterTo, counterAt, counterLabel?, priceLabel?, priceAt?}` |
+| `nodes` | `{from?(1), to?(12), growStart?, growEnd?, label?, meter?:{label?, fromValue, toValue, at?, endAt?, prefix?, suffix?, decimals?}}` |
+| `numeral` | `{text, dimAt?, strikeAt?, replaceText?, replaceAt?}` — CSS 3D extrusion |
+| `model` | `{src?("models/x.glb"), rotateDeg?(60), scale?(1), enterAt?}` — falls back to a procedural shape |
+
+`info` (SVG/HTML, `src/stage/info`):
+
+| component | props |
+|---|---|
+| `curve` | `{title?, points:[{x,y,label?,at?}], yLabel?, xLabel?, trend?, drawStart, drawEnd}` |
+| `flow` | `{title?, source:{label,sub?}, lanes:[{label, target, targetSub?, at, tone?:'accent'\|'neutral'\|'ok'}]}` |
+| `counter` | `{from, to, at, endAt, prefix?, suffix?, label, decimals?, delta?, deltaTone?, deltaDir?}` |
+| `matrix` | `{title?, columns:[{header, icon?, tone?, at, items:[{text, at?}]}]}` |
+| `callouts` | `{items:[{text, sub?, x, y, side:'left'\|'right', at}]}` (x,y inside the region) |
+| `ruler` | `{min, max, unit, ticks, bands:[{from,to,label,sub?,at,tone?}], marker?:{from,to,at,endAt}, decimals?}` |
+
+`ui` (interface mockups, `src/stage/ui`):
+
+| component | props |
+|---|---|
+| `pinnedComment` | `{username, avatarSrc?, initials?, text, at, typeSpeed?, pinnedLabel?, truncate?, likes?, meta?}` |
+| `glassCard` | `{title, eyebrow?, icon?, lines:[{text, at}], at}` |
+| `gauge` | `{label, states:[{value 0…1, text, at}], at}` — low value = bad state |
+| `checklist` | `{title?, steps:[{text, sub?, at}]}` |
+| `chatInput` | `{placeholder?, text, at, sendAt?, typeSpeed?}` |
+| `phone` | `{src, at, tilt?, startFrom?}` (image or video in public/) |
+| `badge` | `{text, logoSrc?, at, icon?}` — logo on a light plate, never recoloured |
+
+Build or tune a component in isolation with the `StagePlayground`
+composition (`--props='{"items":[…]}'`, see `src/stage/Playground.tsx`).
+A new component = one file in its kit folder + one line in that kit's
+`index.tsx`, and a row in this table.

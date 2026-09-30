@@ -13,10 +13,14 @@
     "@remotion/layout-utils": "4.0.482",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "remotion": "4.0.482"
+    "remotion": "4.0.482",
+    "@remotion/three": "4.0.482",
+    "three": "0.186.1",
+    "@react-three/fiber": "9.8.1"
   },
   "devDependencies": {
     "@types/react": "19.0.0",
-    "typescript": "5.5.4"
+    "typescript": "5.5.4",
+    "@types/three": "0.186.0"
   }
 }

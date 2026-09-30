@@ -459,6 +459,18 @@ The cut is approved and the user picked the style in the UI (`preview_style.json
 
 Both tracks: scaffold with one `cp -R` of the template, describe the video in `public/edit-data.json`, verify with montage stills, render, loudnorm, deliver `edit/final.mp4`. Load the `remotion-best-practices` skill when writing any Remotion code (CustomGraphics).
 
+## Custo da edição (every edit, when final.mp4 is delivered)
+
+Right after `timer.py <edit> stop`, run `uv run python helpers/cost_report.py
+<edit>`. It sums the real token usage of this edit's window from the Claude
+Code transcripts (subagents included, deduped per API response, priced from
+`helpers/pricing.json`) plus `<edit>/costs_extra.json` (paid image or video
+generation, credits), and writes `<edit>/cost.json` — the preview header shows
+it next to the stopwatch. Report the total in chat with the time, and append it
+to `project.md`. Refresh `pricing.json` from the `claude-api` skill when a model
+is reported as unpriced. Concurrent sessions in the same window are counted
+too; `--session <id>` isolates one.
+
 # PHASE 3 — Publication caption (always last, every edit)
 
 Right after `final.mp4` is delivered, **read `references/post-caption.md`** and
