@@ -38,7 +38,8 @@ const playfair = loadPlayfair('italic', {weights: ['700', '900']});
 loadPlayfair('normal', {weights: ['700', '900']});
 const PLAYFAIR = playfair.fontFamily;
 
-const ORANGE = '#ff5200';
+// the serif accent follows the Estilo pick (captions.accent); #ff5200 is only the fallback
+const ORANGE: string = (editData as {captions?: {accent?: string}}).captions?.accent ?? '#ff5200';
 const WHITE_GRAD: React.CSSProperties = {
   backgroundImage: 'linear-gradient(180deg, #ffffff 0%, #ffffff 46%, #cfcfcf 100%)',
   WebkitBackgroundClip: 'text',

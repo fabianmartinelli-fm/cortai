@@ -162,6 +162,10 @@ const STYLE_CATALOG = {
     {id: 'karaoke', name: 'Karaokê', demo: 'karaoke'},
     {id: 'stacked', name: 'Empilhado', demo: 'stacked'},
     {id: 'scatter', name: 'Disperso', demo: 'scatter'},
+    {id: 'gradiente', name: 'Gradiente', demo: 'gradiente',
+      hint: 'Bloco pesado de 2–3 linhas, uma palavra em degradê branco → cor de destaque'},
+    {id: 'gradiente-contorno', name: 'Gradiente com contorno', demo: 'gradiente-contorno',
+      hint: 'O mesmo bloco com contorno preto — se destaca de qualquer fundo'},
     {id: 'simples', name: 'Simples', stat: 'simples'},
     {id: 'serifada', name: 'Serifada', stat: 'serifada'},
     {id: 'classica', name: 'Clássica', stat: 'classica'},
@@ -593,7 +597,72 @@ function buildStaticDemo(host, id) {
   };
 }
 
-const CAP_BUILDERS = { karaoke: buildKaraokeDemo, stacked: buildStackedDemo, scatter: buildScatterDemo };
+/* ---------- gradiente / gradiente-contorno ----------------------------------
+ * Mirrors GradientCaptions.tsx: Poppins 900, leading .95, -0.02em, the block's
+ * widest line fitted to 860 (cap 92), one emphasis word per block painted
+ * white → accent through var(--hl-accent) so the accent picker drives it live.
+ * Same three layers as the render: blurred dark copy (depth), black outline copy
+ * (contorno only), fill. The blocks below are what the render's grouping makes
+ * of CAP_TEXT (7 words, no pause → 4 + 3; lines balanced by width; emphasis =
+ * longest content word). The card sits on a pale "room" so the outline and the
+ * dark depth read the way they do over real footage — on black both vanish.
+ */
+const GRAD = { cap: 92, safeW: 860 };
+const GRAD_BLOCKS = [
+  { lines: [['É', 'assim'], ['que', 'sua']], hi: 'assim' },
+  { lines: [['legenda', 'irá'], ['aparecer']], hi: 'aparecer' },
+];
+function buildGradientDemo(host, stroke) {
+  const s = host.clientWidth / 1080;
+  host.innerHTML = '';
+  host.classList.add('room');
+  const wrap = el('div', 'cap-demo', host);
+  const boxes = GRAD_BLOCKS.map((B) => {
+    const widest = Math.max(...B.lines.map((l) => measureType(l.join(' '), 100, 900, null, -2)));
+    const size = Math.min(GRAD.cap, Math.floor((GRAD.safeW / widest) * 100)) * s;
+    const box = el('div', 'grad-demo', wrap);
+    box.style.fontSize = `${size}px`;
+    const layers = stroke ? ['depth', 'line', 'fill'] : ['depth', 'fill'];
+    for (const kind of layers) {
+      const L = el('div', `grad-${kind}`, box);
+      if (kind === 'depth') L.style.filter = `blur(${(size * 0.18).toFixed(2)}px)`;
+      // 11px at 1080 is ~1.3px on a card — floored at 2.2 so the one thing that
+      // tells this card from its twin is actually visible
+      if (kind === 'line') L.style.webkitTextStroke = `${Math.max(2.2, 11 * s).toFixed(2)}px #000`;
+      for (const ln of B.lines) {
+        const row = el('div', '', L);
+        ln.forEach((w, i) => {
+          const sp = el('span', kind === 'fill' && w === B.hi ? 'hi' : '', row);
+          sp.textContent = w + (i < ln.length - 1 ? ' ' : '');
+          if (kind === 'fill' && !stroke) {
+            sp.style.filter = `drop-shadow(0 ${(4 * s).toFixed(2)}px ${(24 * s).toFixed(2)}px rgba(0,0,0,.55))`;
+          }
+        });
+      }
+    }
+    return box;
+  });
+  const HOLD = 1.1, ENTER = 5 / FPS_REF;
+  const cycle = boxes.length * HOLD;
+  return (now) => {
+    const p = now % cycle;
+    const i = Math.floor(p / HOLD);
+    const e = easeOutCubic(clamp01((p - i * HOLD) / ENTER));
+    boxes.forEach((b, k) => {
+      b.style.display = k === i ? '' : 'none';
+      b.style.opacity = e;
+      b.style.transform = `scale(${(0.96 + 0.04 * e).toFixed(4)})`;
+    });
+  };
+}
+
+const CAP_BUILDERS = {
+  karaoke: buildKaraokeDemo,
+  stacked: buildStackedDemo,
+  scatter: buildScatterDemo,
+  gradiente: (h) => buildGradientDemo(h, false),
+  'gradiente-contorno': (h) => buildGradientDemo(h, true),
+};
 
 const LABEL_W = 48; // .track-label width (content x offset of lanes)
 const MIN_SEG = 0.2; // s
@@ -1170,7 +1239,7 @@ const normHex = (v) => {
  * note depends on it: with `karaoke` + `outline` picked, nothing on screen uses
  * the colour, and saying so beats letting the user wonder why the previews did
  * not move. Mirrors the template — update both together. */
-const ACCENT_USERS = {headlines: ['realce', 'misto'], captions: ['stacked']};
+const ACCENT_USERS = {headlines: ['realce', 'misto'], captions: ['stacked', 'gradiente', 'gradiente-contorno']};
 const ACCENT_DEFAULT = '#ff5200';
 
 function applyAccent() {
@@ -1312,6 +1381,8 @@ function renderSetup() {
       const card = el('div', `opt${o.id === chosen ? ' on' : ''}`, host);
       card.dataset.group = group;
       card.dataset.id = o.id;
+      // two near-twin demos (gradiente / com contorno) need their name somewhere
+      if (o.hint) card.title = `${o.name} — ${o.hint}`;
       // headline previews are two short lines — they do not need the caption
       // box's height, and with four groups on one screen that height is scarce
       const kind = o.mock ? 'frame' : (o.hl || o.hlbox) ? 'cap hlbox' : 'cap';

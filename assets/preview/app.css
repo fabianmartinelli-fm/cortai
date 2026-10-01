@@ -1010,6 +1010,34 @@ kbd {
 }
 .scat-line span.hi { font-weight: 600; font-style: italic; }
 
+/* gradiente — Poppins 900 block, emphasis word white → accent. Three stacked
+   layers like GradientCaptions.tsx; the gradient sits on the WORD span (same
+   background-clip:text caveat as the stacked style). The pale "room" backdrop
+   is what makes the outline and the dark depth copy readable at card size. */
+.opt-preview.cap.room { background: linear-gradient(180deg, #d8d2c7 0%, #a9a196 100%); }
+.grad-demo {
+  position: absolute;
+  text-align: center;
+  font-family: 'Poppins', sans-serif;
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  white-space: pre;
+  color: #fff;
+  will-change: opacity, transform;
+}
+.grad-depth, .grad-line { position: absolute; inset: 0; }
+.grad-depth { color: rgba(0, 0, 0, 0.8); transform: scale(1.02); }
+.grad-line { color: #000; }
+.grad-fill { position: relative; }
+.grad-fill .hi {
+  background-image: linear-gradient(180deg, #fff 30%, var(--hl-accent) 74%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
 /* the three static styles — flat off-white, no animation, nothing to drive */
 .stat-demo {
   position: absolute;

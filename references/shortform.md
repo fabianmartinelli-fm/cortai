@@ -20,8 +20,8 @@ approved. Everything here rides on the **data-driven template** at
   with the size fitted to them (see "Headline styles"). It is the video's
   cover: on screen from frame 0 and it names the video's subject. On by default, but the
   Estilo tab offers "Nenhum" — respect it and set `hook.enabled: false`.
-- **Captions:** six styles — three animated (**karaoke**, **stacked**, **scatter**)
-  and three static (**simples**, **serifada**, **classica**) — plus "Nenhum",
+- **Captions:** eight styles — three animated (**karaoke**, **stacked**, **scatter**),
+  two block styles (**gradiente**, **gradiente-contorno**) and three static (**simples**, **serifada**, **classica**) — plus "Nenhum",
   which is `captions.enabled: false` and no caption generation at all. The user already
   picked one on the Estilo tab; see the "Caption style" section.
   Karaoke: one line ≤3 words, words rise from below, Poppins Black, lower third,
@@ -51,9 +51,9 @@ the Estilo tab at the end of Fase 1; every key maps to something here:
 | `edit: "split" \| "split2"` | the split-screen variant below — every image insert uses it |
 | `headline: "outline" \| "card" \| "realce" \| "misto"` | `hook.style` in edit-data.json |
 | `headline: "none"` | **no headline at all** — `hook.enabled: false`. The template already gates on that flag, so nothing else changes |
-| `captions: "karaoke" \| "stacked" \| "scatter" \| "simples" \| "serifada" \| "classica"` | `captions.style` in edit-data.json (+ the director step for stacked) |
+| `captions: "karaoke" \| "stacked" \| "scatter" \| "gradiente" \| "gradiente-contorno" \| "simples" \| "serifada" \| "classica"` | `captions.style` in edit-data.json (+ the director step for stacked) |
 | `captions: "none"` | **no captions at all** — `captions.enabled: false`. Skip `captions_for_remotion.py` too; nothing reads the file |
-| `accent` (hex) | `hook.accent` + `captions.accent`. Only `realce`/`misto`/`stacked` paint it; `accentUsed:false` means the picked styles have none |
+| `accent` (hex) | `hook.accent` + `captions.accent`. Only `realce`/`misto`/`stacked`/`gradiente`/`gradiente-contorno` paint it; `accentUsed:false` means the picked styles have none |
 | `elements.tracking` | `face_track.py` + `track.json`; OFF → skip it, fixed frame. The helper applies a dead zone (0.035 of the frame) and a slow follow (0.06/frame): the camera reacts to real drifts only — the raw path shook the first seconds of a delivered Reel (20 direction changes in 59 frames) |
 | `elements.zoomAuto` | the slow push-in inside each segment (`+0.04/segment`) |
 | `elements.zoomCuts` | the hard zoom change ON each cut (~1.10–1.22, cycles) |
@@ -180,8 +180,8 @@ optional logo row), **`realce`** (each line on a solid accent marker block),
 
 ### The accent colour (`accent` in preview_style.json)
 
-`realce`, `misto` and the `stacked` caption are the only things that paint an
-accent; the default is `#ff5200`. The user picks it on the Estilo tab and it
+`realce`, `misto` and the `stacked`, `gradiente` and `gradiente-contorno`
+captions are the only things that paint an accent; the default is `#ff5200`. The user picks it on the Estilo tab and it
 arrives as a hex — set it on **`hook.accent`** and **`captions.accent`** in
 edit-data.json so headline and caption stay the same colour. `preview_style.json`
 also carries `accentUsed`: when it is `false`, the picked styles have no accent
@@ -208,9 +208,10 @@ the type and costs the glance the headline exists to win.
 - In a split layout, `paddingTop` still has to follow the seam — see the split
   section.
 
-## Caption style — six of them
+## Caption style — eight of them
 
-Three are animated (karaoke, stacked, scatter) and three are STATIC
+Three are animated (karaoke, stacked, scatter), two are BLOCK styles
+(`gradiente`, `gradiente-contorno` — see below) and three are STATIC
 (`simples`, `serifada`, `classica`) — no animation at all, a cue just replaces
 the previous one. All three static ones live in `SimpleCaptions.tsx`, read
 `captions.json` alone, and share one rule that is the whole point:
@@ -233,6 +234,56 @@ backwards on every long word.
   knowing before "just squashing it a bit".
 - All three sit at `bottom: 430`, the same band as the others. Lower than that
   and a 9:16 caption lands under the platform's own UI.
+
+### gradiente / gradiente-contorno (`GradientCaptions.tsx`)
+
+The client-reference Reel look: a centred BLOCK of 2–3 short lines in Poppins
+900, leading 0.95, −0.02em, every word white except ONE emphasis word filled
+with a vertical gradient **white (top) → `captions.accent` (bottom)** — the
+accent picker recolours it, so never hardcode the lilac/orange. Reads
+`captions.json` alone; no extra generation step. `gradiente-contorno` is the
+same block plus a black outline (drawn on a copy UNDER the fill, so the gradient
+keeps its full glyph; on the fill itself `-webkit-text-stroke` eats half of it).
+
+- **The font + the effect are the style, not the case.** Case follows the
+  transcript (`gradientCase: "natural"`, default); `"upper"` is the ALL-CAPS
+  variant (`toLocaleUpperCase('pt-BR')` — É/Ç/Ã survive either way).
+- **Depth, no box:** a blurred dark COPY of the text sits under it (blur ≈ 0.18 ×
+  font size, rgba(0,0,0,.8), scale 1.02), so the darkness follows the letter
+  shapes; plus a soft drop-shadow. Legible over a white shirt or a bright room.
+- **Blocks:** ≤ 6 words, cut on sentence punctuation, on a comma once the phrase
+  has 2+ words, or on a speech gap ≥ 400ms; a longer phrase splits EVENLY (8 →
+  4+4), never leaving a block ending on a function word. 1 word → 1 line, 2–4 →
+  2 lines, 5–6 → 3 lines unless only 2 avoid a dangling function word. Lines are
+  balanced by MEASURED width and never END on o/a/de/que/e/um/uma/para/com…
+  (penalty beats any width gain). The widest line is fitted to
+  `gradientSafeWidth` (860) with `gradientFontSize` as the ceiling (92, floor 58).
+- **Motion:** a block replaces the previous one with a 5-frame scale 0.96→1 +
+  fade, then holds still (max 1.5s past its last word). Nothing per word.
+  `heroHides()` applies like every renderer.
+- **Emphasis (deterministic):** a number always wins, with a currency before and
+  a unit after it ("5 vezes", "US$ 2", "2 dólares") — the last number if
+  several; plus the longest NAME (capitalised mid-sentence or letters+digits,
+  e.g. GPT-6.1) only when the block has a number. Otherwise the longest content
+  word (≥ 4 letters, not in the pt-BR stop list; names count from 2), ties → the
+  last one. A token holding two words ("em tudo.") scores by its longest
+  content part. Exactly one emphasis per block otherwise.
+- **Position**, decided once per block (a hard cut on a block boundary, never a
+  jump mid-block), first match wins:
+  1. `captions.windows[]` entry with **`gradientY`** (0–1 of height, block centre)
+     whose `[start,end)` holds the block MIDPOINT — the director placing a moment
+     by hand (mid-frame over a graphic, low on frame, wherever the shot asks);
+  2. a split-screen window (`paddingBottom`) — the block sits on the seam;
+  3. `gradientPosition: "bottom"` → the caption band (`bottom 430`) always;
+  4. default `"top"`: block centre at 17% of height (never inside the top 120px
+     platform zone) — UNLESS the top band is owned: hook headline still up
+     (`hook.enabled && block start < hook.endSec`), or any `stage[]` item or
+     `captions.hero[]` window overlaps the block → the caption band.
+  Check the top stills against the shot: at 17% the block sits above the head on
+  a normal framing, but a tight zoom puts the hair there — move that moment with
+  a `gradientY` window rather than lowering the default.
+- Tunables in `captions`: `accent`, `gradientPosition`, `gradientCase`,
+  `gradientFontSize`, `gradientSafeWidth`, `windows[].gradientY`.
 
 ### karaoke (default), STACKED or SCATTER
 
@@ -793,7 +844,10 @@ and the UI opens its own tab, sitting between FASE 1 and FASE 2:
 - **Estilo de headline** — `outline`, `card`, `realce`, `misto`. Always two
   lines, size fitted to the text (see the track reference).
 - **Estilo de legenda** — three animated (`karaoke`, `stacked`/"Empilhado",
-  `scatter`/"Disperso") and three static (`simples`, `serifada`, `classica`).
+  `scatter`/"Disperso"), two block styles (`gradiente`/"Gradiente",
+  `gradiente-contorno`/"Gradiente com contorno" — both paint the accent, both
+  cards sit on a pale "room" so the outline and depth read) and three static
+  (`simples`, `serifada`, `classica`).
 - **Elementos da edição** — checkboxes: `tracking` (movimento de tracking),
   `zoomAuto` (automação de zoom in), `zoomCuts` (zoom in/out nos cortes),
   `flashCut` (flash na transição), `musicAI` (trilha sonora com IA), plus a

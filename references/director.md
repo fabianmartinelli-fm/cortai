@@ -189,6 +189,12 @@ covered, and a verdict `ok` / `move` / `front`.
   function word (`o`, `de`, `que`, `e`).
 - The caption never moves for a stage item. If a front item needs the caption
   band, the item is in the wrong place.
+- `gradiente`/`gradiente-contorno` = BLOCK style: ≤ 6 words per screen in 2–3
+  lines, one emphasis word (white → accent); the reading-speed rule still applies
+  (a 6-word block on a 0.6s breath is too fast — accept a shorter block). It is
+  the one style that moves on its own: top band by default, caption band while
+  the hook/a stage item/a hero owns the top; place a moment by hand with
+  `captions.windows[].gradientY` (see shortform.md).
 
 ### 3.3 When a word earns HERO treatment
 

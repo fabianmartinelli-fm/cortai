@@ -34,6 +34,7 @@ import {CustomGraphics} from './CustomGraphics';
 import {Stage} from './Stage';
 import {StackedCaptions} from './StackedCaptions';
 import {ScatterCaptions} from './ScatterCaptions';
+import {GradientCaptions} from './GradientCaptions';
 import {SimpleCaptions, SIMPLE_VARIANTS} from './SimpleCaptions';
 import {HEROES, heroHides} from './heroWords';
 import type {Hero} from './heroWords';
@@ -81,13 +82,24 @@ export type EditData = {
     paddingBottom: number;
     // ranges (seconds) where the caption sits somewhere else — used by the
     // "tela dividida" style to park it on the seam between image and video
-    windows?: {start: number; end: number; paddingBottom: number}[];
+    // gradientY (gradiente only): block centre, 0–1 of height, for blocks whose
+    // midpoint falls in the window — the director's per-moment placement
+    windows?: {start: number; end: number; paddingBottom?: number; gradientY?: number}[];
     // "karaoke" (default, single line), "stacked" (multi-font stack + pencil
     // outline + click/scratch SFX, reads public/caption-cues.json) or "scatter"
     // (serif, lowercase, scattered word-by-word — reads captions.json alone).
     // The three STATIC ones ("simples", "serifada", "classica") live in
     // SimpleCaptions.tsx and take no tunables — they ARE the tuning.
-    style?: 'karaoke' | 'stacked' | 'scatter' | 'simples' | 'serifada' | 'classica';
+    // "gradiente" / "gradiente-contorno" (GradientCaptions.tsx): a heavy 2–3
+    // line block, one emphasis word in a white→accent gradient; contorno adds a
+    // black outline. Up top by default, dropping to the band while the
+    // hook/stage/hero own the top; windows[].gradientY places it by hand.
+    style?: 'karaoke' | 'stacked' | 'scatter' | 'simples' | 'serifada' | 'classica' | 'gradiente' | 'gradiente-contorno';
+    accent?: string;                    // gradiente/stacked paint (Estilo pick; default #ff5200)
+    gradientPosition?: 'top' | 'bottom'; // gradiente: default "top"
+    gradientCase?: 'natural' | 'upper'; // gradiente: default "natural" (as transcribed)
+    gradientFontSize?: number;          // gradiente: size ceiling (default 92)
+    gradientSafeWidth?: number;         // gradiente: width the widest line is fitted to (default 860)
     scatterOffsetY?: number;   // scatter: block centre, fraction of height
     scatterFontSize?: number;  // scatter: ordinary word size (default 58)
     scatterSafeWidth?: number; // scatter: layout width budget (default 940)
@@ -359,7 +371,7 @@ const CaptionShell: React.FC<{fromFrame: number; children: React.ReactNode}> = (
   // split layout compensates for (see VIDEO_LAG in CustomGraphics).
   const f = fromFrame + local;
   const w = (C.windows || []).find(
-    (x) => f >= Math.round(x.start * fps) + 1 && f < Math.round(x.end * fps) + 1,
+    (x) => x.paddingBottom !== undefined && f >= Math.round(x.start * fps) + 1 && f < Math.round(x.end * fps) + 1,
   );
   return (
     <AbsoluteFill
@@ -681,6 +693,8 @@ export const Main: React.FC = () => {
           ? <StackedCaptions />
           : D.captions.style === 'scatter'
             ? <ScatterCaptions />
+            : D.captions.style === 'gradiente' || D.captions.style === 'gradiente-contorno'
+              ? <GradientCaptions stroke={D.captions.style === 'gradiente-contorno'} />
             : SIMPLE_VARIANTS[D.captions.style as string]
               ? <SimpleCaptions variant={D.captions.style as string} />
               : <Karaoke />

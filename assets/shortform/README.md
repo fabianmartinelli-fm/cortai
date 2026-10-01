@@ -59,7 +59,12 @@ Then copy `cut.mp4` into `public/` and generate the data files below.
     // optional: ranges where the caption sits elsewhere (split screen parks it
     // on the seam). Resolved per FRAME, so a line crossing the boundary moves.
     "windows": [{"start": 11.64, "end": 14.73, "paddingBottom": 1074}],
-    "style": "karaoke"               // "karaoke" (default) | "stacked" (see below)
+    "style": "karaoke"               // "karaoke" (default) | "stacked" (see below) | "scatter"
+                                     // | "gradiente" | "gradiente-contorno" | "simples" | "serifada" | "classica"
+    // "gradiente*" (GradientCaptions.tsx, reads captions.json only): 2–3 line Poppins 900
+    // block, one emphasis word white → "accent"; optional "gradientPosition": "top"|"bottom",
+    // "gradientCase": "natural"|"upper", "gradientFontSize": 92, "gradientSafeWidth": 860,
+    // and windows[].gradientY (0–1, block centre) to place a moment by hand
     // when "stacked": run caption_style.py → public/caption-cues.json, then the
     // stacked style renders (multi-font stack + pencil outline + click/scratch).
     // optional stacked overrides: "stackedOffsetY": 0.156, "fontScale": 0.8,
