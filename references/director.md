@@ -141,6 +141,16 @@ height; a panel ≥ 60% of the width; key numbers ≥ 120px; one idea per panel
 only way to pass the occlusion budget is to make it small, change the idea
 (front, another zone, a hero word) — never ship a cramped object.
 
+**Reading charts, screenshots and tables (numbers from an image).** A model
+reads a chart far better with tools than by eye (Chartography benchmark: the
+gain comes from cropping/zooming and measuring). So, before any number, label
+or trend from a user asset reaches the screen: crop the region of interest at
+full resolution (`ffmpeg -vf crop` / PIL), Read the crop, and read values
+against the axis ticks — never estimate from a downscaled contact sheet. State
+the values you read in the scene plan with the asset name; if a value cannot
+be read with confidence, do not put it on screen (show the chart itself,
+cropped, with credit). Never invent a number that is not in the source.
+
 **Fase-2 media the user marked "usar" is a directive.** Each one gets a beat,
 ≥ 2.5s, big (a `mediaPanel` ≥ 70% of the width, cropped to its subject when
 the clip is 16:9 with a small subject), with credit. Report any asset left out
