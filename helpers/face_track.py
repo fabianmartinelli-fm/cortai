@@ -50,7 +50,7 @@ def detect(video: Path) -> tuple[float, int, int, list]:
     return fps, W, H, raw
 
 
-def fill_and_smooth(raw: list, win: int) -> list[list[float]]:
+def fill_and_smooth(raw: list, win: int, dead: float = 0.035, alpha: float = 0.06) -> list[list[float]]:
     # default center if nothing ever detected
     known = [p for p in raw if p is not None] or [(0.5, 0.42)]
     # forward/backward fill
@@ -67,15 +67,31 @@ def fill_and_smooth(raw: list, win: int) -> list[list[float]]:
             filled[i] = first
         else:
             break
-    # moving-average smooth
+    # moving-average smooth (kills detector noise)
     n = len(filled)
-    out: list[list[float]] = []
+    avg: list[tuple[float, float]] = []
     for i in range(n):
         a = max(0, i - win)
         b = min(n, i + win + 1)
         seg = filled[a:b]
-        cx = sum(s[0] for s in seg) / len(seg)
-        cy = sum(s[1] for s in seg) / len(seg)
+        avg.append((sum(s[0] for s in seg) / len(seg), sum(s[1] for s in seg) / len(seg)))
+    # Camera operator pass: the camera must not follow every micro-move of the
+    # head. Measured on a delivered Reel: the raw path changed direction 20
+    # times in the first 59 frames (~6 px/frame) and the picture visibly
+    # shook. So: a DEAD ZONE (the target only moves once the face drifts more
+    # than `dead` of the frame from where the camera is looking) and a slow
+    # exponential follow (`alpha` per frame ≈ 0.6s time constant at 30fps).
+    # Deterministic forward pass, so every render of a frame gets the same path.
+    out: list[list[float]] = []
+    cx, cy = avg[0]
+    tx, ty = cx, cy
+    for (fx, fy) in avg:
+        if abs(fx - tx) > dead:
+            tx = fx - dead if fx > tx else fx + dead
+        if abs(fy - ty) > dead:
+            ty = fy - dead if fy > ty else fy + dead
+        cx += (tx - cx) * alpha
+        cy += (ty - cy) * alpha
         out.append([round(cx, 4), round(cy, 4)])
     return out
 
@@ -86,11 +102,15 @@ def main() -> None:
     ap.add_argument("-o", "--output", type=Path, required=True)
     ap.add_argument("--smooth", type=float, default=0.5,
                     help="smoothing window in seconds (default 0.5)")
+    ap.add_argument("--dead", type=float, default=0.035,
+                    help="dead zone as a fraction of the frame (default 0.035 ≈ 38px at 1080): the camera ignores smaller drifts")
+    ap.add_argument("--follow", type=float, default=0.06,
+                    help="follow speed per frame, 0–1 (default 0.06 ≈ 0.6s time constant at 30fps)")
     args = ap.parse_args()
 
     fps, W, H, raw = detect(args.video.resolve())
     win = max(1, int(fps * args.smooth))
-    points = fill_and_smooth(raw, win)
+    points = fill_and_smooth(raw, win, args.dead, args.follow)
     detected = sum(1 for p in raw if p is not None)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)

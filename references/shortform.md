@@ -54,7 +54,7 @@ the Estilo tab at the end of Fase 1; every key maps to something here:
 | `captions: "karaoke" \| "stacked" \| "scatter" \| "simples" \| "serifada" \| "classica"` | `captions.style` in edit-data.json (+ the director step for stacked) |
 | `captions: "none"` | **no captions at all** — `captions.enabled: false`. Skip `captions_for_remotion.py` too; nothing reads the file |
 | `accent` (hex) | `hook.accent` + `captions.accent`. Only `realce`/`misto`/`stacked` paint it; `accentUsed:false` means the picked styles have none |
-| `elements.tracking` | `face_track.py` + `track.json`; OFF → skip it, fixed frame |
+| `elements.tracking` | `face_track.py` + `track.json`; OFF → skip it, fixed frame. The helper applies a dead zone (0.035 of the frame) and a slow follow (0.06/frame): the camera reacts to real drifts only — the raw path shook the first seconds of a delivered Reel (20 direction changes in 59 frames) |
 | `elements.zoomAuto` | the slow push-in inside each segment (`+0.04/segment`) |
 | `elements.zoomCuts` | the hard zoom change ON each cut (~1.10–1.22, cycles) |
 | `elements.flashCut` | `transitions[]` in edit-data.json — see "Flash na transição" |
