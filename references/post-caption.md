@@ -23,6 +23,10 @@ would otherwise have to write alone at posting time.
    wastes the one line people read before "…mais".
 4. **Anything you verified in Phase 2**, such as product names and what a tool
    actually does. Use the same spelling as on screen.
+5. **The Phase-0 draft**, when `<edit>/roteiro.md` exists: its "Legenda do
+   post" already follows the profile's rules. Start the Instagram caption from
+   it and refine against what was actually said (lines cut in Phase 1 leave the
+   caption too); derive the other networks from it.
 
 ## Per network
 

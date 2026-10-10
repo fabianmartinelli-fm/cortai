@@ -195,6 +195,15 @@
         <h2>Aguardando o primeiro corte</h2>
         <p>Importe o vídeo bruto no painel <b>Mídia</b>, ao lado, e peça ao Claude
           para começar a edição. A timeline aparece aqui assim que o <code>cut.mp4</code> existir.</p>
+        <!-- Fase 0: state.roteiro → roteiro.md. Read-only "Texto para gravar",
+             copied into the phone's teleprompter app. Filled by loadRoteiro(). -->
+        <div id="roteiroBox" class="roteiro hidden">
+          <div class="roteiro-head">
+            <span class="group-title">Texto para gravar</span>
+            <button id="roteiroCopy" class="btn primary small">Copiar</button>
+          </div>
+          <div id="roteiroText" class="roteiro-text"></div>
+        </div>
       </div>
     </section>
   </div><!-- /.ws-top -->

@@ -1053,6 +1053,7 @@ async function applyState(data) {
   tabP.disabled = !S.state.post;
   if (tabP.disabled && S.tab === 'post') S.tab = 1;
   await loadPost();
+  await loadRoteiro();
   document.querySelectorAll('.tab').forEach((x) => {
     x.classList.toggle('active', String(x.dataset.tab) === String(S.tab));
   });
@@ -2712,6 +2713,23 @@ async function copyText(text, label) {
   }
   toast(`${label} copiad${label.endsWith('s') ? 'as' : 'a'} ✓`);
 }
+
+// ---------- Roteiro (Fase 0) ----------
+// state.roteiro → roteiro.md (written by the skill before recording). Only its
+// "## Texto para gravar" section is shown, read-only, in the empty state.
+async function loadRoteiro() {
+  let text = '';
+  if (S.state.roteiro) {
+    try {
+      const md = await (await fetch(`/media/${S.state.roteiro}?v=${(S.mtimes && S.mtimes.roteiro) || 0}`)).text();
+      const m = md.match(/^##\s+Texto para gravar\s*$([\s\S]*?)(?=^##\s|(?![\s\S]))/m);
+      text = m ? m[1].trim() : '';
+    } catch (e) { /* absent yet */ }
+  }
+  $('roteiroText').textContent = text;
+  $('roteiroBox').classList.toggle('hidden', !text);
+}
+$('roteiroCopy').addEventListener('click', () => copyText($('roteiroText').textContent, 'Fala'));
 
 $('postNets').addEventListener('click', (e) => {
   const b = e.target.closest('[data-net]');
