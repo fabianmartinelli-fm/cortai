@@ -75,6 +75,7 @@ MIME = {
     ".mov": "video/quicktime",
     ".mp3": "audio/mpeg",
     ".srt": "text/plain; charset=utf-8",
+    ".md": "text/markdown; charset=utf-8",
 }
 
 _thumb_lock = threading.Lock()
@@ -638,7 +639,7 @@ class Handler(BaseHTTPRequestHandler):
             state = {"error": f"sem permissão para ler state.json: {e}"}
         # attach small data files + mtimes so the UI hot-reloads on change
         mtimes: dict[str, float] = {}
-        for key in ("video", "finalVideo", "edl", "captions", "editData", "post"):
+        for key in ("video", "finalVideo", "edl", "captions", "editData", "post", "roteiro"):
             rel = state.get(key)
             if not rel:
                 continue
