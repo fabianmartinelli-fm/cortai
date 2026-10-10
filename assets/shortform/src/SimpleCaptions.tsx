@@ -4,6 +4,10 @@
  *   "simples"  Poppins semibold, squeezed, off-white, ONE line, up to 3 words
  *   "serifada" the same rules in a classic serif (Libre Baskerville)
  *   "classica" classic subtitle: small sans (Inter), TWO lines, low on frame
+ *   "minimal"  small Inter semibold phrase (≤4 words), white, soft shadow, at
+ *              ~72% height — and it STEPS ASIDE: hidden whenever a front stage
+ *              item (a card, the title card) or the hook is on screen, so a
+ *              card and a caption never fight for the chest band
  *
  * No animation anywhere — a cue simply replaces the previous one on the frame
  * the word starts. That is the whole point of these three: they are what you
@@ -26,7 +30,7 @@ import {heroHides} from './heroWords';
 
 const POPPINS = loadPoppins('normal', {weights: ['600']}).fontFamily;
 const BASKERVILLE = loadBaskerville('normal', {weights: ['700']}).fontFamily;
-const INTER = loadInter('normal', {weights: ['500']}).fontFamily;
+const INTER = loadInter('normal', {weights: ['500', '600']}).fontFamily;
 
 const OFFWHITE = '#f4f1e9';
 
@@ -42,6 +46,9 @@ type Variant = {
   tracking: number;
   bottom: number;
   maxW: number;
+  color?: string; // default off-white
+  shadow?: string;
+  yieldToStage?: boolean; // hide under front stage items and the hook
 };
 
 const C = (editData as any).captions ?? {};
@@ -82,7 +89,33 @@ export const SIMPLE_VARIANTS: Record<string, Variant> = {
     bottom: 430, // same height as the other two — low on frame it read as an afterthought
     maxW: 840,
   },
+  minimal: {
+    family: INTER,
+    weight: 600,
+    size: 52, // measured off the reference: ~560px for "A gente se acostumou"
+    maxWords: 4,
+    lines: 1,
+    squeeze: 1,
+    squeezeY: 1,
+    tracking: -0.5,
+    bottom: 507, // line centre at ~72% of 1920 — over the chest, under the face
+    maxW: 780,
+    color: '#ffffff',
+    shadow: '0 2px 10px rgba(0,0,0,0.45)',
+    yieldToStage: true,
+  },
 };
+
+// Frame windows where "minimal" stays off: every FRONT stage item (+1 = the
+// Stage's video lag, so the caption leaves on the card's first frame) and the
+// hook. Derived from the data, never authored — moving a card moves the gap.
+const ED = editData as any;
+const HIDE: [number, number][] = [
+  ...((ED.stage ?? []) as {start: number; end: number; depth?: string}[])
+    .filter((it) => (it.depth ?? 'front') === 'front')
+    .map((it): [number, number] => [Math.round(it.start * ED.fps) + 1, Math.round(it.end * ED.fps) + 1]),
+  ...(ED.hook?.enabled ? [[0, Math.round(ED.hook.endSec * ED.fps)] as [number, number]] : []),
+];
 
 const clean = (t: string) => t.replace(/[.,!?…]+$/, '');
 const isBreak = (t: string) => /[.,!?…]$/.test(t);
@@ -160,6 +193,7 @@ export const SimpleCaptions: React.FC<{variant: string}> = ({variant}) => {
     ? Math.round((next[0].startMs / 1000) * fps)
     : Math.min(durationInFrames, Math.round((cues[idx][cues[idx].length - 1].endMs / 1000) * fps) + fps);
   if (frame >= end) return null;
+  if (V.yieldToStage && HIDE.some(([a, b]) => frame >= a && frame < b)) return null;
   const cw = cues[idx];
   if (heroHides(cw[0].startMs, cw[cw.length - 1].endMs, cw.map((w) => w.text))) return null;
 
@@ -174,7 +208,7 @@ export const SimpleCaptions: React.FC<{variant: string}> = ({variant}) => {
           fontSize: V.size,
           letterSpacing: V.tracking,
           lineHeight: 1.18,
-          color: OFFWHITE,
+          color: V.color ?? OFFWHITE,
           whiteSpace: 'pre',
           // scaleY only squats the glyphs — the line grouping is measured on
           // WIDTH, so unlike the horizontal squeeze this changes no line breaks
@@ -182,7 +216,7 @@ export const SimpleCaptions: React.FC<{variant: string}> = ({variant}) => {
             V.squeeze === 1 && V.squeezeY === 1
               ? undefined
               : `scale(${V.squeeze}, ${V.squeezeY})`,
-          textShadow: '0 4px 18px rgba(0,0,0,0.55)',
+          textShadow: V.shadow ?? '0 4px 18px rgba(0,0,0,0.55)',
         }}
       >
         {lines.map((ln, i) => (

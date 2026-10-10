@@ -25,6 +25,7 @@ import {
   useVideoConfig,
 } from 'remotion';
 import {loadFont} from '@remotion/google-fonts/Poppins';
+import {loadFont as loadInter} from '@remotion/google-fonts/Inter';
 import {measureText} from '@remotion/layout-utils';
 import captions from '../public/captions.json';
 import track from '../public/track.json';
@@ -40,6 +41,8 @@ import {HEROES, heroHides} from './heroWords';
 import type {Hero} from './heroWords';
 
 const {fontFamily} = loadFont('normal', {weights: ['400', '600', '900']});
+// "caixa" headline: Instagram's own text-background look is a plain grotesk, not Poppins
+const INTER = loadInter('normal', {weights: ['600', '800']}).fontFamily;
 
 // ============ TYPES + DATA ====================================================
 type Caption = {text: string; startMs: number; endMs: number};
@@ -53,7 +56,15 @@ export type EditData = {
   height: number;
   fps: number;
   durationSec: number;
-  camera: {enabled: boolean; zooms: number[]; pushIn: number; targetX: number; targetY: number};
+  camera: {
+    enabled: boolean; zooms: number[]; pushIn: number; targetX: number; targetY: number;
+    // "cuts" (default): zooms[] cycles on EVERY cut. "beats": the zoom only
+    // steps where the script changes block — `beatCuts` lists those cuts (`at`
+    // exactly as segments.json states it, same as transitions[]) and every
+    // segment inside a block holds the block's zoom.
+    zoomCutsMode?: 'cuts' | 'beats';
+    beatCuts?: number[];
+  };
   hook: {
     enabled: boolean; endSec: number; lines: string[]; logo: string | null; sign: string | null;
     // `text` is preferred over `lines`: the headline is ALWAYS re-broken into
@@ -65,7 +76,10 @@ export type EditData = {
     // "card": Poppins Black on a dark rounded card, UPPERCASE, optional logo row.
     // "realce": each line on its own solid orange marker block.
     // "misto": line 1 light white, line 2 heavy orange.
-    style?: 'outline' | 'card' | 'realce' | 'misto';
+    // "caixa": Instagram-native text background — each line white on a tight
+    //   square black box, centred at chest height, static, hard cut out.
+    style?: 'outline' | 'card' | 'realce' | 'misto' | 'caixa';
+    keywords?: string[];   // caixa: words set heavier (case/punctuation ignored)
     accent?: string;       // realce/misto paint (Estilo card pick; default #ff5200)
     fontSizePx?: number;   // auto-fit CEILING (alias of maxFontPx, kept for compat)
     maxFontPx?: number;    // auto-fit ceiling (per-style default)
@@ -94,7 +108,9 @@ export type EditData = {
     // line block, one emphasis word in a white→accent gradient; contorno adds a
     // black outline. Up top by default, dropping to the band while the
     // hook/stage/hero own the top; windows[].gradientY places it by hand.
-    style?: 'karaoke' | 'stacked' | 'scatter' | 'simples' | 'serifada' | 'classica' | 'gradiente' | 'gradiente-contorno';
+    // "minimal" (SimpleCaptions.tsx) is the quiet static phrase caption that
+    // hides itself whenever a front stage item or the hook is on screen.
+    style?: 'karaoke' | 'stacked' | 'scatter' | 'simples' | 'serifada' | 'classica' | 'minimal' | 'gradiente' | 'gradiente-contorno';
     accent?: string;                    // gradiente/stacked paint (Estilo pick; default #ff5200)
     gradientPosition?: 'top' | 'bottom'; // gradiente: default "top"
     gradientCase?: 'natural' | 'upper'; // gradiente: default "natural" (as transcribed)
@@ -113,6 +129,9 @@ export type EditData = {
   inserts: Insert[];
   behind: Behind[];
   soundtrack: {enabled: boolean; file: string; volume: number};
+  // false = no template SFX at all (whoosh, pop, cut click, stage sfx) — the
+  // "só voz" mix. The final loudnorm pass still runs.
+  sfx?: boolean;
 };
 
 const D = editData as unknown as EditData;
@@ -120,18 +139,21 @@ const D = editData as unknown as EditData;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const clamp01 = (v: number) => clamp(v, 0, 1);
 
-// SFX played at an appearance (whoosh) or a pop for shapes
-export const Sfx: React.FC<{src: string; volume?: number}> = ({src, volume = 0.09}) => (
-  <Audio src={staticFile(`sfx/${src}`)} volume={volume} />
-);
+// SFX played at an appearance (whoosh) or a pop for shapes. Every template
+// sound goes through here, so `sfx: false` silences them all in one place.
+export const Sfx: React.FC<{src: string; volume?: number}> = ({src, volume = 0.09}) =>
+  D.sfx === false ? null : <Audio src={staticFile(`sfx/${src}`)} volume={volume} />;
 
 // ============ DYNAMIC CAMERA (hard zoom on cuts + push-in + eye tracking) ======
 // 0…1: how far the camera is opened for a stage item (`stage[].makeRoom`,
 // default true). Eases over 8 frames at both ends; +1 = OffthreadVideo lag.
-type RoomItem = {start: number; end: number; makeRoom?: boolean; enter?: string};
+type RoomItem = {start: number; end: number; makeRoom?: boolean; enter?: string; component?: string};
 const STAGE_ITEMS = (editData as {stage?: RoomItem[]}).stage ?? [];
+// chest-band cards and the full-screen title card need no headroom: opening the
+// camera under them would undo the punch-in the edit is built on
+const NO_ROOM = new Set(['glassLight', 'titleCard']);
 // hero words (captions.hero) sit in the same band above the head: they open it too
-const ROOM_ITEMS = [...STAGE_ITEMS, ...HEROES].filter((it) => it.makeRoom !== false);
+const ROOM_ITEMS = [...STAGE_ITEMS, ...HEROES].filter((it) => it.makeRoom ?? !NO_ROOM.has((it as RoomItem).component ?? ''));
 // `enter: "zoomThrough"` items push the whole picture in a touch as they fly past
 const PUSH_ITEMS = STAGE_ITEMS.filter((it) => it.enter === 'zoomThrough');
 function pushFactor(frame: number, fps: number): number {
@@ -181,7 +203,13 @@ export function cameraAt(frame: number, width: number, height: number, fps: numb
     }
     const segFrom = Math.round(segs[idx].start * fps) + 1;
     const segLen = Math.max(1, Math.round(segs[idx].dur * fps));
-    const base = cam.zooms[idx % cam.zooms.length] ?? 1.14;
+    // beats mode: the zoom index is the BLOCK, not the segment — count the beat
+    // cuts at or before this segment's start (in frames, like everything here)
+    const zi =
+      cam.zoomCutsMode === 'beats'
+        ? (cam.beatCuts ?? []).filter((b) => Math.round(b * fps) <= Math.round(segs[idx].start * fps)).length
+        : idx;
+    const base = cam.zooms[zi % cam.zooms.length] ?? 1.14;
     const push = cam.pushIn * clamp01((frame - segFrom) / segLen);
     S = base + push;
 
@@ -512,23 +540,25 @@ const Soundtrack: React.FC = () => {
 // sentence and let this do the breaking — hand-broken `lines` get rejoined.
 const HL_MIN = 28;
 
-type HlStyle = {weights: [number, number]; cap: number; safeW: number; lh: number; top: number};
+type HlStyle = {weights: [number, number]; cap: number; safeW: number; lh: number; top: number; family?: string};
 const HL_STYLES: Record<string, HlStyle> = {
   outline: {weights: [800, 800], cap: 51, safeW: 900, lh: 1.02, top: 330},
   card: {weights: [900, 900], cap: 46, safeW: 820, lh: 1.06, top: 120},
   realce: {weights: [900, 900], cap: 48, safeW: 830, lh: 1.04, top: 300},
   misto: {weights: [400, 900], cap: 55, safeW: 900, lh: 0.98, top: 300},
+  // measured at 700: lines mix 600 with 800 keywords; `top` unused (centred at 65%)
+  caixa: {weights: [700, 700], cap: 56, safeW: 820, lh: 1.16, top: 0, family: INTER},
 };
 
-const hlWidth = (text: string, size: number, weight: number) =>
+const hlWidth = (text: string, size: number, weight: number, family = fontFamily) =>
   text
-    ? measureText({text, fontFamily, fontSize: size, fontWeight: weight, letterSpacing: '-1px'}).width
+    ? measureText({text, fontFamily: family, fontSize: size, fontWeight: weight, letterSpacing: '-1px'}).width
     : 0;
 
 // Balance by MEASURED width, not word count: "É assim que vai" and "ficar a sua
 // headline" are 4 words and 3 words but nearly the same width — counting words
 // would break it in the wrong place.
-function twoLines(text: string, weights: [number, number]): [string, string] {
+function twoLines(text: string, weights: [number, number], family?: string): [string, string] {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length < 2) return [words[0] ?? '', ''];
   let best: [string, string] = [words[0], words.slice(1).join(' ')];
@@ -536,7 +566,7 @@ function twoLines(text: string, weights: [number, number]): [string, string] {
   for (let i = 1; i < words.length; i++) {
     const a = words.slice(0, i).join(' ');
     const b = words.slice(i).join(' ');
-    const d = Math.abs(hlWidth(a, 100, weights[0]) - hlWidth(b, 100, weights[1]));
+    const d = Math.abs(hlWidth(a, 100, weights[0], family) - hlWidth(b, 100, weights[1], family));
     if (d < bestDiff) {
       bestDiff = d;
       best = [a, b];
@@ -550,7 +580,7 @@ function twoLines(text: string, weights: [number, number]): [string, string] {
 // estimated size fixes that; iterating further buys nothing.
 function fitHeadline(lines: [string, string], s: HlStyle): number {
   const widest = (size: number) =>
-    Math.max(hlWidth(lines[0], size, s.weights[0]), hlWidth(lines[1], size, s.weights[1]));
+    Math.max(hlWidth(lines[0], size, s.weights[0], s.family), hlWidth(lines[1], size, s.weights[1], s.family));
   let size = Math.floor((s.safeW / Math.max(1, widest(100))) * 100);
   size = clamp(Math.floor((s.safeW / Math.max(1, widest(size))) * size), HL_MIN, s.cap);
   return size;
@@ -567,7 +597,7 @@ const HookInner: React.FC<{totalFrames: number}> = ({totalFrames}) => {
   const styleId = H.style ?? 'outline';
   const S = HL_STYLES[styleId] ?? HL_STYLES.outline;
   const raw = (H.text ?? (H.lines || []).join(' ')).trim();
-  const lines = twoLines(styleId === 'card' ? raw.toUpperCase() : raw, S.weights);
+  const lines = twoLines(styleId === 'card' ? raw.toUpperCase() : raw, S.weights, S.family);
   // fontSizePx is a CEILING, never a fixed size. As a hard override it silently
   // defeats the whole point: at a size the text cannot fit in, the line wraps and
   // the headline becomes three lines again — which is exactly what happened with
@@ -587,6 +617,29 @@ const HookInner: React.FC<{totalFrames: number}> = ({totalFrames}) => {
     // visibly instead of quietly wrapping into a third line
     whiteSpace: 'nowrap',
   };
+
+  if (styleId === 'caixa') {
+    // No fade and no whoosh: it is on from frame 0 (the cover) and leaves on a
+    // hard cut, the way a native text box does. Keywords go heavier, not coloured.
+    const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const keys = new Set((H.keywords ?? []).flatMap((k) => k.split(/\s+/)).map(norm).filter(Boolean));
+    return (
+      <AbsoluteFill>
+        <div style={{position: 'absolute', left: 0, right: 0, top: '65%', translate: '0px -50%', display: 'flex', flexDirection: 'column', alignItems: 'center', fontFamily: INTER, lineHeight: lh, letterSpacing: -1, whiteSpace: 'nowrap'}}>
+          {lines.filter(Boolean).map((l, i) => (
+            <div key={i} style={{background: '#000', color: '#fff', fontSize: size, fontWeight: 600, padding: '0.02em 0.2em 0.06em'}}>
+              {l.split(' ').map((w, j) => (
+                <span key={j} style={{fontWeight: keys.has(norm(w)) ? 800 : 600}}>
+                  {j ? ' ' : ''}
+                  {w}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </AbsoluteFill>
+    );
+  }
 
   if (styleId === 'realce') {
     return (

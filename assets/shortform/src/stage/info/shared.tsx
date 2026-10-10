@@ -104,6 +104,8 @@ const ICONS: Record<string, string[]> = {
   chat: ['M5 5 H19 a2 2 0 0 1 2 2 V15 a2 2 0 0 1 -2 2 H11 L6 21 V17 H5 a2 2 0 0 1 -2 -2 V7 a2 2 0 0 1 2 -2 Z'],
   cross: ['M6 6 L18 18', 'M18 6 L6 18'],
   arrow: ['M4 12 H19', 'M13 6 L19 12 L13 18'],
+  mic: ['M12 3 a3 3 0 0 1 3 3 V12 a3 3 0 0 1 -6 0 V6 a3 3 0 0 1 3 -3 Z', 'M5.5 11 a6.5 6.5 0 0 0 13 0', 'M12 17.5 V21'],
+  bookmark: ['M6.5 3.5 H17.5 V20.5 L12 16.5 L6.5 20.5 Z'],
 };
 export type IconName = keyof typeof ICONS | string;
 

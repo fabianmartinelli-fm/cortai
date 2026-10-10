@@ -10,6 +10,8 @@ import {Badge} from './badge';
 import {SceneText} from './sceneText';
 import {MediaPanel} from './mediaPanel';
 import {HeroWord} from './heroWord';
+import {GlassLight} from './glassLight';
+import {TitleCard} from './titleCard';
 
 // Registry: component name (edit-data stage[].component) → component.
 export const UI_COMPONENTS: Record<string, React.FC<StageComponentProps>> = {
@@ -23,4 +25,6 @@ export const UI_COMPONENTS: Record<string, React.FC<StageComponentProps>> = {
   sceneText: SceneText,
   mediaPanel: MediaPanel,
   heroWord: HeroWord,
+  glassLight: GlassLight,
+  titleCard: TitleCard,
 };

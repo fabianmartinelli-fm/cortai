@@ -2,6 +2,12 @@ import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import type {StageComponentProps} from '../../Stage';
 import {C, Eyebrow, Icon, Layer, alpha, areaOf, card, clamp, ease, headX, hullOf, placeFirst, pop, tuck, wrap} from '../info/shared';
+import {GlassLight} from './glassLight';
+import editData from '../../../public/edit-data.json';
+
+// light theme: `props.theme: "light"` on one card, or `cardTheme: "light"` at the
+// top of edit-data.json for every card of the edit (the Estilo "Cards" pick)
+const THEME: string = (editData as {cardTheme?: string}).cardTheme ?? 'dark';
 
 // props {title, eyebrow?, icon?, lines:[{text, at}], at}
 // Behind the speaker: the card takes the free zone (top band or a free side) at the
@@ -9,7 +15,10 @@ import {C, Eyebrow, Icon, Layer, alpha, areaOf, card, clamp, ease, headX, hullOf
 const PX = 44;
 const PT = 38;
 
-export const GlassCard: React.FC<StageComponentProps> = (sp) => {
+export const GlassCard: React.FC<StageComponentProps> = (sp) =>
+  (sp.props.theme ?? THEME) === 'light' ? <GlassLight {...sp} /> : <GlassDark {...sp} />;
+
+const GlassDark: React.FC<StageComponentProps> = (sp) => {
   const {props: p, accent, cueFrame, fps, region} = sp;
   const f = useCurrentFrame();
   const s = hullOf(sp);
