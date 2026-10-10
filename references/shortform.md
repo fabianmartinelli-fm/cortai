@@ -20,8 +20,8 @@ approved. Everything here rides on the **data-driven template** at
   with the size fitted to them (see "Headline styles"). It is the video's
   cover: on screen from frame 0 and it names the video's subject. On by default, but the
   Estilo tab offers "Nenhum" — respect it and set `hook.enabled: false`.
-- **Captions:** eight styles — three animated (**karaoke**, **stacked**, **scatter**),
-  two block styles (**gradiente**, **gradiente-contorno**) and three static (**simples**, **serifada**, **classica**) — plus "Nenhum",
+- **Captions:** nine styles — three animated (**karaoke**, **stacked**, **scatter**),
+  two block styles (**gradiente**, **gradiente-contorno**) and four static (**simples**, **serifada**, **classica**, **minimal**) — plus "Nenhum",
   which is `captions.enabled: false` and no caption generation at all. The user already
   picked one on the Estilo tab; see the "Caption style" section.
   Karaoke: one line ≤3 words, words rise from below, Poppins Black, lower third,
@@ -49,14 +49,19 @@ the Estilo tab at the end of Fase 1; every key maps to something here:
 |---|---|
 | `edit: "limpa"` | **the default** — NO split inserts, full frame throughout. See the "Limpa" section |
 | `edit: "split" \| "split2"` | the split-screen variant below — every image insert uses it |
-| `headline: "outline" \| "card" \| "realce" \| "misto"` | `hook.style` in edit-data.json |
+| `headline: "outline" \| "card" \| "realce" \| "misto" \| "caixa"` | `hook.style` in edit-data.json (`caixa` + optional `hook.keywords`) |
 | `headline: "none"` | **no headline at all** — `hook.enabled: false`. The template already gates on that flag, so nothing else changes |
-| `captions: "karaoke" \| "stacked" \| "scatter" \| "gradiente" \| "gradiente-contorno" \| "simples" \| "serifada" \| "classica"` | `captions.style` in edit-data.json (+ the director step for stacked) |
+| `captions: "karaoke" \| "stacked" \| "scatter" \| "gradiente" \| "gradiente-contorno" \| "simples" \| "serifada" \| "classica" \| "minimal"` | `captions.style` in edit-data.json (+ the director step for stacked) |
 | `captions: "none"` | **no captions at all** — `captions.enabled: false`. Skip `captions_for_remotion.py` too; nothing reads the file |
 | `accent` (hex) | `hook.accent` + `captions.accent`. Only `realce`/`misto`/`stacked`/`gradiente`/`gradiente-contorno` paint it; `accentUsed:false` means the picked styles have none |
 | `elements.tracking` | `face_track.py` + `track.json`; OFF → skip it, fixed frame. The helper applies a dead zone (0.035 of the frame) and a slow follow (0.06/frame): the camera reacts to real drifts only — the raw path shook the first seconds of a delivered Reel (20 direction changes in 59 frames) |
 | `elements.zoomAuto` | the slow push-in inside each segment (`+0.04/segment`) |
 | `elements.zoomCuts` | the hard zoom change ON each cut (~1.10–1.22, cycles) |
+| `zoomMode: "beats"` (only with zoomCuts) | the punch only where the script changes block: `camera.zoomCutsMode: "beats"` + `camera.beatCuts` (every cut where the EDL `beat` changes, `at` as segments.json states it — the same list `transitions[]` uses for `where: "beats"`). Default `"cuts"` = every cut |
+| `cardTheme: "light"` | `"cardTheme": "light"` at the top of edit-data.json: every `glassCard` renders as the light iOS card, and new cards are `glassLight`. `"dark"` (default) = as before |
+| `elements.titleCard` | ONE `titleCard` stage item at the video's promise — see "Preset: Vidro claro" |
+| `elements.sfx` | ON (default) = the template's whoosh/pop/click as before. OFF = `"sfx": false` in edit-data.json, no SFX anywhere ("só voz"); the loudnorm pass still runs |
+| `preset` | informative: the picks still equal that preset (`"vidro-claro"`). Build from the individual picks — they are the brief; the preset id only points you at its director rules |
 | `elements.flashCut` | `transitions[]` in edit-data.json — see "Flash na transição" |
 | `elements.musicAI` | the soundtrack ships INSIDE the Fase-2 `final.mp4` — see "Soundtrack is part of the Fase-2 delivery" below. Run `music_local.py --check` the moment the pick lands (start `--setup` in the background if needed); OFF → deliver with voice only |
 | `note` | free text — read it, it overrides the defaults above |
@@ -173,10 +178,14 @@ Never edit `src/Main.tsx`. Bespoke graphics go in `src/CustomGraphics.tsx`
 
 ## Headline styles — always two lines
 
-Four looks via `hook.style`, picked by the user on the Estilo tab: **`outline`**
+Five looks via `hook.style`, picked by the user on the Estilo tab: **`outline`**
 (default, white + thick black stroke), **`card`** (dark rounded card, UPPERCASE,
 optional logo row), **`realce`** (each line on a solid accent marker block),
-**`misto`** (line 1 light white, line 2 heavy accent).
+**`misto`** (line 1 light white, line 2 heavy accent), **`caixa`** (Instagram's
+own text background: each line white Inter on a tight SQUARE black box, centred
+at 65% height — chest, not the top — static from frame 0 and out on a hard cut,
+no fade, no whoosh; words listed in `hook.keywords` go 800 against 600. Still
+two lines: the reference used three, but the two-line rule below wins).
 
 ### The accent colour (`accent` in preview_style.json)
 
@@ -208,12 +217,12 @@ the type and costs the glance the headline exists to win.
 - In a split layout, `paddingTop` still has to follow the seam — see the split
   section.
 
-## Caption style — eight of them
+## Caption style — nine of them
 
 Three are animated (karaoke, stacked, scatter), two are BLOCK styles
-(`gradiente`, `gradiente-contorno` — see below) and three are STATIC
-(`simples`, `serifada`, `classica`) — no animation at all, a cue just replaces
-the previous one. All three static ones live in `SimpleCaptions.tsx`, read
+(`gradiente`, `gradiente-contorno` — see below) and four are STATIC
+(`simples`, `serifada`, `classica`, `minimal`) — no animation at all, a cue just replaces
+the previous one. All four static ones live in `SimpleCaptions.tsx`, read
 `captions.json` alone, and share one rule that is the whole point:
 
 **Lines group by MEASURED WIDTH, capped at `maxWords` — never by word count.**
@@ -229,6 +238,12 @@ backwards on every long word.
 - `classica` — Inter 500 at 42, TWO lines, classic subtitle. The split is width
   balance PLUS a penalty for ending a line on a short function word ("o", "de"),
   which a pure balance does constantly and no real subtitle ever does.
+- `minimal` ("Mínima") — Inter 600 at 52, white, soft shadow, no box, ONE line of
+  ≤4 words, centred at ~72% height (over the chest). It **steps aside by itself**:
+  hidden on every frame a FRONT stage item (`depth` front — the cards, the title
+  card) or the hook is on screen. Derived from `stage[]` windows, never authored:
+  move a card and the gap moves with it. Size measured off the reference
+  ("A gente se acostumou" ≈ 560px wide), not the ~40px the eye guesses.
 - **The horizontal squeeze changes the line grouping** (narrower glyphs → more
   words fit); the vertical one does not (grouping is measured on width). Worth
   knowing before "just squashing it a bit".
@@ -841,16 +856,24 @@ and the UI opens its own tab, sitting between FASE 1 and FASE 2:
   `stacked` caption paint an accent, so the save also carries **`accentUsed`**;
   when it is `false` the picked styles have none and the colour is not an
   instruction to invent a place for one.
-- **Estilo de headline** — `outline`, `card`, `realce`, `misto`. Always two
+- **Presets** — one-click buttons under the title ("Vidro claro"). A preset only
+  FILLS the individual picks below (and stays lit while they still match); every
+  pick remains editable and mixable with anything else. The save carries
+  `preset` only as a pointer to that preset's director rules.
+- **Cards de interface** (under the accent) — `cardTheme`: `dark` (default) or
+  `light` (the iOS frosted card, `glassLight`).
+- **Estilo de headline** — `outline`, `card`, `realce`, `misto`, `caixa`. Always two
   lines, size fitted to the text (see the track reference).
 - **Estilo de legenda** — three animated (`karaoke`, `stacked`/"Empilhado",
   `scatter`/"Disperso"), two block styles (`gradiente`/"Gradiente",
   `gradiente-contorno`/"Gradiente com contorno" — both paint the accent, both
   cards sit on a pale "room" so the outline and depth read) and three static
-  (`simples`, `serifada`, `classica`).
+  (`simples`, `serifada`, `classica`, `minimal`/"Mínima").
 - **Elementos da edição** — checkboxes: `tracking` (movimento de tracking),
-  `zoomAuto` (automação de zoom in), `zoomCuts` (zoom in/out nos cortes),
-  `flashCut` (flash na transição), `musicAI` (trilha sonora com IA), plus a
+  `zoomAuto` (automação de zoom in), `zoomCuts` (zoom in/out nos cortes — with a
+  sub-pick `zoomMode`: "Em todo corte" / "Só na troca de bloco"), `titleCard`
+  (title card, tela branca), `flashCut` (flash na transição), `musicAI` (trilha
+  sonora com IA), `sfx` (efeitos sonoros — on by default), `sceneSwap`, plus a
   free-text observation field.
 
 Saving writes `<edit>/preview_style.json` (its OWN file — a style pick and a
@@ -876,11 +899,79 @@ entries exist here.
 
 ---
 
+## Preset: Vidro claro (`preset: "vidro-claro"`)
+
+The @thaismartan reference (`videos/referencias/thaismartan-voz-ia/analise.md`):
+a single-camera talking head where ALL the rhythm comes from light interface
+cards. The preset's picks: `limpa` · headline `caixa` · captions `minimal` ·
+`cardTheme: "light"` · `zoomCuts` with `zoomMode: "beats"` · `titleCard` on ·
+tracking / zoomAuto / flashCut / musicAI / sfx OFF. Each of those exists on its
+own; mixed with other picks, apply only the rules of the pieces that were picked.
+
+```json
+"cardTheme": "light", "sfx": false,
+"camera": {"enabled": true, "zooms": [1.0, 1.22], "pushIn": 0, "targetX": 0.5, "targetY": 0.4,
+           "zoomCutsMode": "beats", "beatCuts": [12.0, 21.07, 38.4]},
+"hook": {"enabled": true, "endSec": 3.9, "style": "caixa",
+         "text": "Pare de digitar no ChatGPT: essas 3 formas são mais fáceis", "keywords": ["3 formas"]},
+"captions": {…, "style": "minimal"},
+"stage": [
+  {"kind": "ui", "component": "titleCard", "start": 9.0, "end": 11.8,
+   "props": {"text": "3 formas\nde usar\na voz", "sub": "Comece hoje.",
+             "words": [{"t": "3", "at": 9.05}, {"t": "formas", "at": 9.12}]}},
+  {"kind": "ui", "component": "glassLight", "start": 21.07, "end": 24.5,
+   "props": {"number": "01", "eyebrow": "Forma 1 de 3", "title": "Fale, em vez de digitar",
+             "sub": "Sua voz vira texto."}},
+  {"kind": "ui", "component": "glassLight", "start": 31.2, "end": 35.0,
+   "props": {"title": "Da fala ao texto", "icon": "brand/wispr.png", "wave": true,
+             "link": {"text": "wisprflow.ai", "at": 31.6}}}
+]
+```
+
+Director rules (the edit is the cards — get these right and the rest follows):
+
+- **One card per IDEA, not per noun.** A card lands when a new idea starts and
+  stays while it is being explained (2–6s). ~One every 5–8s; long stretches of
+  plain talking head between them are part of the look.
+- **Cards carry structure.** The eyebrow says where we are in the script —
+  "FORMA 1 DE 3", "NO SEU DIA A DIA", "ANTES DE NEGOCIAR" — and the item that
+  opens each numbered part gets the big `number` ("01"). Title = the idea in ≤5
+  words; `sub` = one short grey line.
+- **Slots follow the speech, on their own `at`:** `wave` when she talks about the
+  voice; `chips` for a list said aloud (`arrows` + `activeAt` for a sequence that
+  ends on the one that matters); `lines` for a role-played prompt, one line per
+  question as it is SPOKEN; `input` to show a prompt being typed; `ring` on the
+  word "aqui" pointing at an icon; `link` on "o link está aqui". App icons come
+  from the brand library and are never recoloured.
+- **Swap = out, 3–6 frame gap, in.** End card A, start card B 3–6 frames later
+  (the 6-frame fade-out + gap reads as a breath). Never cross-dissolve two cards.
+- **Captions hide under cards** — automatic with `minimal`; with any other
+  caption style the director must keep them apart by hand.
+- **ONE title card at most**, at the promise ("3 formas de usar a voz"): 2.5–3s
+  item, `words[].at` on the spoken words so the reveal follows her. Not at a
+  transition, not twice.
+- **Punch-in only where the block changes** (`beatCuts` = the cuts where the EDL
+  `beat` changes; alternate `zooms` open/close: `[1.0, 1.22]`). No push-in, no
+  tracking, no flash.
+- **Palette is light + ONE blue** (iOS `#007AFF`, the cards' default `accent`):
+  white glass, black type, grey eyebrow/sub. No emoji, no gradient, no brand
+  colour on the cards, no second accent. The FM accent pick does not paint them.
+- **Audio = voice only**: no music, `sfx: false`. Loudnorm still runs.
+- Light cards are FRONT items in the chest band (`glassLight` centres at 74%
+  height, 896px wide, `y` / `width` override). They never open the camera
+  (`makeRoom` defaults to false for `glassLight` and `titleCard`), so the
+  punch-in holds under them.
+
+---
+
 ## Anti-patterns (Fase 2)
 
 These moved out of SKILL.md: they only bite after the phase gate, and the
 skill prompt is resent every turn.
 
+- Treating a preset as a mode (forking the template, or ignoring a pick the user
+  changed after clicking it). `preview_style.json` picks are the brief; `preset`
+  is only a pointer to that preset's rules.
 - Asking the style questions in chat, or starting Phase 2 before the pick lands.
   The gate screen exists so the user SEES what each style does — a chat list of
   names asks them to choose blind. Set `awaitingStyle` and wait for

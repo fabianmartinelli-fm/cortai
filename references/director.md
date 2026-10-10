@@ -353,7 +353,7 @@ word it illustrates; the SFX transient lands on the visual's first strong frame.
 
 - **One mover at a time**: camera move, object entry and hero word never start
   within the same ~10 frames. Order: makeRoom → object → (later) hero.
-- Emphasis = hard punch-in on a cut (zoomCuts 1.10→1.22), not an animated zoom
+- Emphasis = hard punch-in on a cut (zoomCuts 1.10→1.22), not an animated zoom. With `zoomMode: "beats"` the punch lands only where the block changes (`camera.beatCuts`)
   mid-sentence.
 - The push-in continues under behind items (it sells the depth); pause it only if
   the occlusion verdict depends on it.

@@ -39,11 +39,16 @@ Then copy `cut.mp4` into `public/` and generate the data files below.
   "camera": {                        // hard zoom on cuts + push-in + eye track
     "enabled": true,
     "zooms": [1.14, 1.2, 1.12, 1.22, 1.16, 1.1, 1.18],  // per cut segment, cycles
-    "pushIn": 0.04, "targetX": 0.5, "targetY": 0.4
+    "pushIn": 0.04, "targetX": 0.5, "targetY": 0.4,
+    // optional: "zoomCutsMode": "beats" + "beatCuts": [12.0, 21.07] — the zoom
+    // steps only on those cuts (where the EDL beat changes) and holds in between
   },
+  "cardTheme": "dark",               // "light" = every glassCard renders as glassLight
+  "sfx": true,                       // false = no template SFX at all ("só voz")
   "hook": {                          // static headline, first ~4s (always on)
     "enabled": true, "endSec": 4.0,
-    "style": "card",                 // "card" (default) | "outline"
+    "style": "card",                 // "card" (default) | "outline" | "realce" | "misto" | "caixa"
+                                     // caixa: + "keywords": ["3 formas"] (set heavier)
     "lines": ["A IA MAIS", "PERIGOSA DO MUNDO", "ACABOU DE SER LIBERADA"],
     "logo": "brand/logo.webp",       // card only: public/ path or null
     "sign": "brand/warning.webp"     // card only: transparent symbol or null
@@ -61,6 +66,7 @@ Then copy `cut.mp4` into `public/` and generate the data files below.
     "windows": [{"start": 11.64, "end": 14.73, "paddingBottom": 1074}],
     "style": "karaoke"               // "karaoke" (default) | "stacked" (see below) | "scatter"
                                      // | "gradiente" | "gradiente-contorno" | "simples" | "serifada" | "classica"
+                                     // | "minimal" (hides itself under front stage items and the hook)
     // "gradiente*" (GradientCaptions.tsx, reads captions.json only): 2–3 line Poppins 900
     // block, one emphasis word white → "accent"; optional "gradientPosition": "top"|"bottom",
     // "gradientCase": "natural"|"upper", "gradientFontSize": 92, "gradientSafeWidth": 860,
@@ -257,7 +263,9 @@ use each resource is in `references/shortform.md` → "Stage". Any render with a
 | component | props |
 |---|---|
 | `pinnedComment` | `{username, avatarSrc?, initials?, text, at, typeSpeed?, pinnedLabel?, truncate?, likes?, meta?}` |
-| `glassCard` | `{title, eyebrow?, icon?, lines:[{text, at}], at}` |
+| `glassCard` | `{title, eyebrow?, icon?, lines:[{text, at}], at, theme?: 'dark'\|'light'}` — `light` (or top-level `cardTheme: "light"`) renders `glassLight` |
+| `glassLight` | `{title, eyebrow?, sub?, at?, y?(0.74), width?(896), number?, icon? (public/ image or stroke icon name), wave?: true\|{at?, until?}, chips?:[{text, at?, icon?, activeAt?}], arrows?, activeAt?, lines?:[{text, at}], input?:{text, at?, typeSpeed?, placeholder?, mic?}, ring?:{at, color?}, link?:{text, at?}, accent?('#007AFF')}` — light iOS frosted card, FRONT, chest band; blur-in 9f, fade-out 6f; `makeRoom` defaults false |
+| `titleCard` | `{text ("\n" breaks), sub?, at?, words?:[{t, at}], y?(0.40)}` — full-screen white dip, word-by-word blur reveal, 0.5s crossfade out; FRONT, once per video; `makeRoom` defaults false |
 | `gauge` | `{label, states:[{value 0…1, text, at}], at}` — low value = bad state |
 | `checklist` | `{title?, steps:[{text, sub?, at}]}` |
 | `chatInput` | `{placeholder?, text, at, sendAt?, typeSpeed?}` |

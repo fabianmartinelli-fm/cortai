@@ -227,7 +227,8 @@ the Estilo card open, and `watch_edits.py` notifies you when they save
 `<edit>/preview_style.json`.
 
 The catalog of options and what each pick means is in the track reference, which
-you read next anyway — **`references/shortform.md`**. Short-form only: the gate
+you read next anyway — **`references/shortform.md`**. Presets ("Vidro claro") only
+fill the individual picks — build from the picks, never from the preset name. Short-form only: the gate
 has no longform vocabulary yet, so on a longform job skip `awaitingStyle` and ask
 the layer questions in chat.
 
