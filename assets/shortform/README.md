@@ -264,7 +264,7 @@ use each resource is in `references/shortform.md` → "Stage". Any render with a
 |---|---|
 | `pinnedComment` | `{username, avatarSrc?, initials?, text, at, typeSpeed?, pinnedLabel?, truncate?, likes?, meta?}` |
 | `glassCard` | `{title, eyebrow?, icon?, lines:[{text, at}], at, theme?: 'dark'\|'light'}` — `light` (or top-level `cardTheme: "light"`) renders `glassLight` |
-| `glassLight` | `{title, eyebrow?, sub?, at?, y?(0.74), width?(896), number?, icon? (public/ image or stroke icon name), wave?: true\|{at?, until?}, chips?:[{text, at?, icon?, activeAt?}], arrows?, activeAt?, lines?:[{text, at}], input?:{text, at?, typeSpeed?, placeholder?, mic?}, ring?:{at, color?}, link?:{text, at?}, accent?('#007AFF')}` — light iOS frosted card, FRONT, chest band; blur-in 9f, fade-out 6f; `makeRoom` defaults false |
+| `glassLight` | `{title, eyebrow?, sub?, at?, y?(0.74), width?(896), number?, icon? (public/ image or stroke icon name), wave?: true\|{at?, until?}, chips?:[{text, at?, icon?, activeAt?}], arrows?, activeAt?, lines?:[{text, at}], input?:{text, at?, typeSpeed?, placeholder?, mic?}, ring?:{at, color?('#34C759')}, link?:{text, at?}, accent?('#007AFF')}` — light iOS frosted card, FRONT, chest band; blur-in 9f, fade-out 6f; `makeRoom` defaults false |
 | `titleCard` | `{text ("\n" breaks), sub?, at?, words?:[{t, at}], y?(0.40)}` — full-screen white dip, word-by-word blur reveal, 0.5s crossfade out; FRONT, once per video; `makeRoom` defaults false |
 | `gauge` | `{label, states:[{value 0…1, text, at}], at}` — low value = bad state |
 | `checklist` | `{title?, steps:[{text, sub?, at}]}` |

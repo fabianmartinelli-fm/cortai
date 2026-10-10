@@ -184,8 +184,10 @@ optional logo row), **`realce`** (each line on a solid accent marker block),
 **`misto`** (line 1 light white, line 2 heavy accent), **`caixa`** (Instagram's
 own text background: each line white Inter on a tight SQUARE black box, centred
 at 65% height — chest, not the top — static from frame 0 and out on a hard cut,
-no fade, no whoosh; words listed in `hook.keywords` go 800 against 600. Still
-two lines: the reference used three, but the two-line rule below wins).
+no fade, no whoosh; words listed in `hook.keywords` go 800 against 600. Two
+lines by default; the ONE exception to the two-line rule: when two lines would
+fit below 80% of the cap, `caixa` breaks into three balanced lines, as the
+reference does with a long sentence).
 
 ### The accent colour (`accent` in preview_style.json)
 
@@ -863,7 +865,8 @@ and the UI opens its own tab, sitting between FASE 1 and FASE 2:
 - **Cards de interface** (under the accent) — `cardTheme`: `dark` (default) or
   `light` (the iOS frosted card, `glassLight`).
 - **Estilo de headline** — `outline`, `card`, `realce`, `misto`, `caixa`. Always two
-  lines, size fitted to the text (see the track reference).
+  lines (only `caixa` goes to three, and only for a long sentence), size fitted to
+  the text (see the track reference).
 - **Estilo de legenda** — three animated (`karaoke`, `stacked`/"Empilhado",
   `scatter`/"Disperso"), two block styles (`gradiente`/"Gradiente",
   `gradiente-contorno`/"Gradiente com contorno" — both paint the accent, both

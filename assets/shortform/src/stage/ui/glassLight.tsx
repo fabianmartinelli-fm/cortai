@@ -30,6 +30,8 @@ import {Icon, clamp, ease} from '../info/shared';
 const INTER = loadFont('normal', {weights: ['400', '500', '600', '700']}).fontFamily;
 
 const BLUE = '#007AFF';
+// the deictic ring ("nesse ícone aqui") is green in the reference — the one second colour
+const GREEN = '#34C759';
 const INK = '#111113';
 const GREY = '#8a8a8f';
 const SUB = '#6c6c70';
@@ -82,7 +84,7 @@ export const GlassLight: React.FC<StageComponentProps> = ({props: p, cueFrame, t
   const input = p.input as {text: string; at?: number; typeSpeed?: number; placeholder?: string; mic?: boolean} | undefined;
   const ringA = p.ring ? cueFrame(p.ring.at) : null;
   const ring = ringA === null ? 0 : ease(f, ringA, ringA + 8);
-  const ringColor: string = p.ring?.color ?? accent;
+  const ringColor: string = p.ring?.color ?? GREEN;
   const ringStyle: React.CSSProperties = ring
     ? {boxShadow: `0 0 0 ${(4 * ring).toFixed(2)}px #fff, 0 0 0 ${(9 * ring).toFixed(2)}px ${ringColor}`}
     : {};

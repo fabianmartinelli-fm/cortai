@@ -59,11 +59,24 @@ something else (an opinion, a story, a case), let the theme invent the shape.
 | **Reframe** | One line that kills the main objection ("não tenho tempo"). |
 | **CTA duplo** | A question for the comments + "salva pra testar". |
 
-> ⚠️ Contradição: `reels-copywriting.md` §0 bans the literal "não é X, é Y"
-> sentence, parallel triads and forced numbered lists. The template keeps the
-> BEATS, not those sentences: say the thesis as a plain position in his voice,
-> give each item its own shape, and use a number only when the theme really is
-> a list. Run the §0 vícios sweep before presenting.
+**Format override (decided by Fabian, 2026-10-10):** for this format the
+reference's devices are ALLOWED even though `reels-copywriting.md` §0 bans them
+elsewhere — the contrarian "não é X, é Y" thesis, the numbered promise ("3
+formas") and ordinal items ("Primeiro… Segundo… Terceiro…"). They are the
+format, not filler. What stays banned is AI slop, so before presenting run the
+§0 vícios sweep on everything EXCEPT those three devices, and check:
+
+- **One "não é X, é Y" per script**, at the thesis. Not again in the items.
+- **Items differ in shape**, not just in topic: a different scenario, tool and
+  payoff each, and the scope escalates. Three items that read like the same
+  template with nouns swapped is slop.
+- **Concrete beats abstract** in every item: a named tool, a real situation,
+  the actual words of the spoken prompt. No "potencialize", "revolucione",
+  "transforme sua rotina", "o futuro chegou", "game changer".
+- **Spoken, not written**: contractions, his rhythm, sentences he would say out
+  loud. Read it at speaking pace; any line that needs a breath mid-clause gets cut.
+- **No triads for rhythm**: a list of three adjectives or three verbs in a row
+  is slop even when the item count is three.
 
 CTA: keyword-comment → DM only if the guide is published and the keyword active
 (brand-voice.md); otherwise the comment question + save, plus follow.

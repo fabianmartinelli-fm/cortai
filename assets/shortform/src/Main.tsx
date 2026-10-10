@@ -575,12 +575,31 @@ function twoLines(text: string, weights: [number, number], family?: string): [st
   return best;
 }
 
+// "caixa" only: the reference hook runs to three short lines when the sentence
+// is long. Same measured balance, minimising the widest of the three.
+function threeLines(text: string, weight: number, family?: string): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  let best: string[] = [];
+  let bestW = Infinity;
+  for (let i = 1; i < words.length - 1; i++) {
+    for (let j = i + 1; j < words.length; j++) {
+      const ls = [words.slice(0, i), words.slice(i, j), words.slice(j)].map((w) => w.join(' '));
+      const w = Math.max(...ls.map((l) => hlWidth(l, 100, weight, family)));
+      if (w < bestW) {
+        bestW = w;
+        best = ls;
+      }
+    }
+  }
+  return best;
+}
+
 // Width scales with size, but letterSpacing (-1px per gap) does NOT — so the
 // first estimate is off by a few px on long lines. One refinement pass at the
 // estimated size fixes that; iterating further buys nothing.
-function fitHeadline(lines: [string, string], s: HlStyle): number {
+function fitHeadline(lines: string[], s: HlStyle): number {
   const widest = (size: number) =>
-    Math.max(hlWidth(lines[0], size, s.weights[0], s.family), hlWidth(lines[1], size, s.weights[1], s.family));
+    Math.max(...lines.map((l, i) => hlWidth(l, size, s.weights[Math.min(i, 1)], s.family)));
   let size = Math.floor((s.safeW / Math.max(1, widest(100))) * 100);
   size = clamp(Math.floor((s.safeW / Math.max(1, widest(size))) * size), HL_MIN, s.cap);
   return size;
@@ -597,13 +616,23 @@ const HookInner: React.FC<{totalFrames: number}> = ({totalFrames}) => {
   const styleId = H.style ?? 'outline';
   const S = HL_STYLES[styleId] ?? HL_STYLES.outline;
   const raw = (H.text ?? (H.lines || []).join(' ')).trim();
-  const lines = twoLines(styleId === 'card' ? raw.toUpperCase() : raw, S.weights, S.family);
+  let lines: string[] = twoLines(styleId === 'card' ? raw.toUpperCase() : raw, S.weights, S.family);
   // fontSizePx is a CEILING, never a fixed size. As a hard override it silently
   // defeats the whole point: at a size the text cannot fit in, the line wraps and
   // the headline becomes three lines again — which is exactly what happened with
   // the uppercase "card" style at the project's inherited fontSizePx of 66.
   const cap = H.fontSizePx ?? H.maxFontPx ?? S.cap;
-  const size = fitHeadline(lines, {...S, cap, safeW: H.safeWidth ?? S.safeW});
+  let size = fitHeadline(lines, {...S, cap, safeW: H.safeWidth ?? S.safeW});
+  // Two lines stay the rule. "caixa" goes to three only when two would shrink
+  // below 80% of the cap (a long sentence) AND three actually reads bigger.
+  if (styleId === 'caixa' && size < cap * 0.8 && raw.split(/\s+/).length >= 4) {
+    const three = threeLines(raw, S.weights[0], S.family);
+    const size3 = fitHeadline(three, {...S, cap, safeW: H.safeWidth ?? S.safeW});
+    if (size3 > size) {
+      lines = three;
+      size = size3;
+    }
+  }
   const lh = H.lineHeight ?? S.lh;
   const top = H.paddingTop ?? S.top;
   const shell: React.CSSProperties = {
