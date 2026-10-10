@@ -110,6 +110,16 @@ def style_digest(p: Path) -> str:
             out.append(f"  · cor de destaque: {label}")
         else:
             out.append("  · cor de destaque: não se aplica (os estilos escolhidos não usam destaque)")
+    if d.get("preset"):
+        out.append(f'  · preset: {d["preset"]} (as escolhas abaixo já são as dele — references/shortform.md → "Preset: Vidro claro")')
+    if d.get("cardTheme") == "light":
+        out.append(f'  · cards: {d.get("cardThemeName") or "claro"} → edit-data "cardTheme": "light" (cards ui glassLight)')
+    if (d.get("elements") or {}).get("zoomCuts") and d.get("zoomMode") == "beats":
+        out.append('  · zoom nos cortes: só na troca de bloco → camera "zoomCutsMode": "beats" + "beatCuts" (cortes onde o beat da EDL muda)')
+    if (d.get("elements") or {}).get("titleCard"):
+        out.append('  · title card: UM stage item ui "titleCard" na promessa do vídeo')
+    if (d.get("elements") or {}).get("sfx") is False:
+        out.append('  · efeitos sonoros: fora → edit-data "sfx": false (só voz; loudnorm final continua)')
     out.append(f'  · elementos: {", ".join(els) if els else "nenhum"}')
     # everything NOT chosen is an instruction too — it is what must stay out
     off = [k for k, v in (d.get("elements") or {}).items() if not v]

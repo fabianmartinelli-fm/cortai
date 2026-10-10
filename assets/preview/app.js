@@ -154,6 +154,7 @@ const STYLE_CATALOG = {
     {id: 'card', name: 'Cartão', hl: 'card'},
     {id: 'realce', name: 'Realce', hl: 'realce'},
     {id: 'misto', name: 'Misto', hl: 'misto'},
+    {id: 'caixa', name: 'Caixa', hl: 'caixa'},
     // Last on purpose: defaultStyle() takes headlines[0]. `hlbox` only so the
     // card matches the height of its siblings in this row.
     {id: 'none', name: 'Nenhum', none: true, hlbox: true},
@@ -169,6 +170,8 @@ const STYLE_CATALOG = {
     {id: 'simples', name: 'Simples', stat: 'simples'},
     {id: 'serifada', name: 'Serifada', stat: 'serifada'},
     {id: 'classica', name: 'Clássica', stat: 'classica'},
+    {id: 'minimal', name: 'Mínima', stat: 'minimal',
+      hint: 'Frase curta e pequena — some sozinha quando um card entra na tela'},
     {id: 'none', name: 'Nenhum', none: true},
   ],
   elements: [
@@ -191,6 +194,14 @@ const STYLE_CATALOG = {
       icon: '<svg viewBox="0 0 16 16"><rect x="1.2" y="3.4" width="6" height="9.2" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9.6" y="1.9" width="5.2" height="12.2" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8.4 8h.7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
     },
     {
+      // Full-screen white title card with the words resolving one by one —
+      // once per video, at the promise ("3 formas de…"). Off by default.
+      id: 'titleCard',
+      name: 'Title card (tela branca)',
+      def: false,
+      icon: '<svg viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="13" height="13" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="4" y="5.2" width="8" height="1.8" rx=".9"/><rect x="5.2" y="8.4" width="5.6" height="1.8" rx=".9" opacity=".55"/></svg>',
+    },
+    {
       id: 'flashCut',
       name: 'Flash na transição',
       def: false,
@@ -206,6 +217,14 @@ const STYLE_CATALOG = {
       icon: '<svg viewBox="0 0 16 16"><path d="M12.6 1.6L6.9 3a.7.7 0 00-.55.68v5.6a2 2 0 101.35 1.9V5.9l4.4-1.05v2.9a2 2 0 101.35 1.9V2.3a.7.7 0 00-.85-.7z"/><path d="M2.4 2.2l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z"/></svg>',
     },
     {
+      // ON by default = today's behaviour (whoosh / pop / cut click). Off is the
+      // "só voz" mix: edit-data `sfx: false`, nothing but the voice (+ music if picked).
+      id: 'sfx',
+      name: 'Efeitos sonoros',
+      def: true,
+      icon: '<svg viewBox="0 0 16 16"><path d="M2.4 6.2v3.6h2.4l3.5 2.8V3.4L4.8 6.2H2.4z"/><path d="M11 4.2l1.2-1.6M11.6 8h2.2M11 11.8l1.2 1.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg>',
+    },
+    {
       id: 'sceneSwap',
       name: 'Trocar cenário',
       // OFF by default: swapping the background scene is generated work (and
@@ -216,6 +235,54 @@ const STYLE_CATALOG = {
     },
   ],
 };
+
+/* ---------- presets: one click fills the picks, every pick stays editable ----
+ * A preset is NOT a mode — it writes the same individual picks the user could
+ * click one by one (and the card then shows them selected). Change any of them
+ * afterwards and the preset simply stops being lit. New look = new entry here,
+ * built only from options that exist on their own in the groups below.
+ */
+const STYLE_PRESETS = [
+  {
+    // @thaismartan reference: light iOS glass cards, white title card, quiet
+    // captions that step aside for the cards, punch-in only on block changes,
+    // voice only.
+    id: 'vidro-claro',
+    name: 'Vidro claro',
+    picks: {
+      edit: 'limpa',
+      headline: 'caixa',
+      captions: 'minimal',
+      cardTheme: 'light',
+      zoomMode: 'beats',
+      elements: {tracking: false, zoomAuto: false, zoomCuts: true, titleCard: true, flashCut: false, musicAI: false, sfx: false, sceneSwap: false},
+    },
+    mock: `<svg viewBox="0 0 66 118" xmlns="http://www.w3.org/2000/svg">
+      <rect x=".5" y=".5" width="65" height="117" rx="7" fill="#0b0e13" stroke="rgba(255,255,255,.12)"/>
+      <rect x="3" y="3" width="60" height="112" rx="5" fill="rgba(255,255,255,.05)"/>
+      <circle cx="33" cy="42" r="13" fill="rgba(255,255,255,.16)"/>
+      <path d="M12 115a21 21 0 0142 0z" fill="rgba(255,255,255,.16)"/>
+      <rect x="8" y="72" width="50" height="22" rx="5" fill="rgba(255,255,255,.86)"/>
+      <rect x="12" y="76" width="14" height="2" rx="1" fill="rgba(0,0,0,.3)"/>
+      <rect x="12" y="80.5" width="30" height="3.4" rx="1.7" fill="rgba(0,0,0,.8)"/>
+      <path d="M14 89.5v-1.6M17 89.5v-3.4M20 89.5v-2.4M23 89.5v-4M26 89.5v-2M29 89.5v-3M32 89.5v-1.4" stroke="#007aff" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>`,
+  },
+];
+const presetMatches = (pr) => Object.entries(pr.picks).every(([k, v]) =>
+  k === 'elements'
+    ? Object.entries(v).every(([e, on]) => !!S.style.elements[e] === on)
+    : S.style[k] === v);
+
+// "Cards de interface" theme and the zoomCuts sub-option ("Zoom … nos cortes")
+const CARD_THEMES = [
+  { id: 'dark', name: 'Escuro' },
+  { id: 'light', name: 'Claro (vidro iOS)' },
+];
+const ZOOM_MODES = [
+  { id: 'cuts', name: 'Em todo corte' },
+  { id: 'beats', name: 'Só na troca de bloco' },
+];
 
 /* ---------- caption previews: the template's animation, not an impression ----
  * Every number here is lifted from the render (Main.tsx Karaoke/Word and
@@ -372,6 +439,7 @@ const HL_STYLES = {
   card: { weights: [900, 900], cap: 46, safeW: 820, lh: 1.06 },
   realce: { weights: [900, 900], cap: 48, safeW: 830, lh: 1.04 },
   misto: { weights: [400, 900], cap: 55, safeW: 900, lh: 0.98 },
+  caixa: { weights: [700, 700], cap: 56, safeW: 820, lh: 1.16, family: "'Inter',sans-serif" },
 };
 
 // Measured in RENDER units (1080-wide), scaled to the box only at the end — the
@@ -393,12 +461,12 @@ function measureType(text, size, weight, family, tracking) {
   hlMeter.textContent = text;
   return hlMeter.offsetWidth;
 }
-const hlWidth = (text, size, weight) => measureType(text, size, weight);
+const hlWidth = (text, size, weight, family) => measureType(text, size, weight, family);
 
 // Balance by MEASURED width, not word count: "É assim que vai" and "ficar a sua
 // headline" are 4 and 3 words but nearly the same width — counting words breaks
 // the line in the wrong place.
-function hlTwoLines(text, weights) {
+function hlTwoLines(text, weights, family) {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length < 2) return [words[0] || '', ''];
   let best = [words[0], words.slice(1).join(' ')];
@@ -406,7 +474,7 @@ function hlTwoLines(text, weights) {
   for (let i = 1; i < words.length; i++) {
     const a = words.slice(0, i).join(' ');
     const b = words.slice(i).join(' ');
-    const d = Math.abs(hlWidth(a, 100, weights[0]) - hlWidth(b, 100, weights[1]));
+    const d = Math.abs(hlWidth(a, 100, weights[0], family) - hlWidth(b, 100, weights[1], family));
     if (d < bestDiff) { bestDiff = d; best = [a, b]; }
   }
   return best;
@@ -414,7 +482,7 @@ function hlTwoLines(text, weights) {
 
 function hlFit(lines, S) {
   const widest = (size) =>
-    Math.max(hlWidth(lines[0], size, S.weights[0]), hlWidth(lines[1], size, S.weights[1]));
+    Math.max(hlWidth(lines[0], size, S.weights[0], S.family), hlWidth(lines[1], size, S.weights[1], S.family));
   let size = Math.floor((S.safeW / Math.max(1, widest(100))) * 100);
   size = Math.floor((S.safeW / Math.max(1, widest(size))) * size);
   return Math.max(HL_MIN, Math.min(size, S.cap));
@@ -426,12 +494,24 @@ function buildHeadlineDemo(host, styleId) {
   host.innerHTML = '';
   const wrap = el('div', 'cap-demo', host);
   const raw = styleId === 'card' ? HEADLINE_TEXT.toUpperCase() : HEADLINE_TEXT;
-  const lines = hlTwoLines(raw, S.weights);
+  const lines = hlTwoLines(raw, S.weights, S.family);
   const size = hlFit(lines, S) * s;
   const box = el('div', `hl-demo hl-${styleId}`, wrap);
   box.style.lineHeight = String(S.lh);
   box.style.letterSpacing = `${-1 * s}px`;
 
+  if (styleId === 'caixa') {
+    // black boxes need a pale "room" behind them to read, like the gradient demo
+    host.classList.add('room');
+    box.style.fontFamily = S.family;
+    for (const l of lines) {
+      if (!l) continue;
+      const b = el('div', 'hl-block', box);
+      b.style.fontSize = `${size}px`;
+      b.textContent = l;
+    }
+    return;
+  }
   if (styleId === 'realce') {
     for (const l of lines) {
       if (!l) continue;
@@ -539,6 +619,7 @@ const STATIC_VARIANTS = {
   simples: {family: "'Poppins',sans-serif", weight: 600, size: 66, maxWords: 3, lines: 1, sx: 0.9, sy: 0.9, tracking: -3, maxW: 860},
   serifada: {family: "'Libre Baskerville',serif", weight: 700, size: 67, maxWords: 3, lines: 1, sx: 1, sy: 1, tracking: -1, maxW: 860},
   classica: {family: "'Inter',sans-serif", weight: 500, size: 42, maxWords: 14, lines: 2, sx: 1, sy: 1, tracking: 0, maxW: 840},
+  minimal: {family: "'Inter',sans-serif", weight: 600, size: 52, maxWords: 4, lines: 1, sx: 1, sy: 1, tracking: -0.5, maxW: 780, color: '#fff'},
 };
 const ORPHAN_PT = /^(o|a|os|as|e|é|de|do|da|em|no|na|um|uma|que|se|ao|à|por|com)$/i;
 
@@ -579,6 +660,7 @@ function buildStaticDemo(host, id) {
     box.style.fontWeight = String(V.weight);
     box.style.fontSize = `${V.size * s}px`;
     box.style.letterSpacing = `${V.tracking * s}px`;
+    if (V.color) box.style.color = V.color;
     box.style.transform = V.sx === 1 && V.sy === 1 ? '' : `scale(${V.sx}, ${V.sy})`;
     for (const ln of lines) el('div', '', box).textContent = ln.join(' ');
     return box;
@@ -707,6 +789,9 @@ function defaultStyle() {
     accent: ACCENT_DEFAULT,
     elements,
     flash: { ...FLASH_DEFAULT },
+    // both defaults are what the template did before they existed
+    cardTheme: 'dark',
+    zoomMode: 'cuts',
     sceneIdea: '',
     note: '',
   };
@@ -1407,6 +1492,24 @@ function renderSetup() {
   // var(), so the variable has to be in place when the previews first paint
   applyAccent();
 
+  const pre = $('optPresets');
+  pre.innerHTML = '';
+  for (const pr of STYLE_PRESETS) {
+    const b = el('button', `preset${presetMatches(pr) ? ' on' : ''}`, pre);
+    b.dataset.preset = pr.id;
+    b.title = 'Preenche as escolhas abaixo — cada uma continua editável';
+    el('span', 'preset-mock', b).innerHTML = pr.mock;
+    el('span', 'preset-name', b).textContent = pr.name;
+  }
+  const th = $('optCardTheme');
+  th.innerHTML = '';
+  for (const o of CARD_THEMES) {
+    const c = el('button', `flash-chip${S.style.cardTheme === o.id ? ' on' : ''}`, th);
+    c.dataset.ctheme = o.id;
+    el('span', `fx-card fx-card-${o.id}`, c);
+    el('span', 'flash-chip-name', c).textContent = o.name;
+  }
+
   radios($('optEdit'), 'edits', S.style.edit);
   radios($('optHeadline'), 'headlines', S.style.headline);
   radios($('optCaptions'), 'captions', S.style.captions);
@@ -1449,6 +1552,15 @@ function renderSetup() {
         group('kind', 'Tipo');
         group('strength', 'Força');
         group('where', 'Onde');
+      }
+    }
+    // zoom on cuts: every cut (cycling zooms) or only where the script block changes
+    if (e.id === 'zoomCuts' && on) {
+      const sub = el('div', 'chk-sub flash-chips', host);
+      for (const o of ZOOM_MODES) {
+        const c = el('button', `flash-chip${S.style.zoomMode === o.id ? ' on' : ''}`, sub);
+        c.dataset.zmode = o.id;
+        el('span', 'flash-chip-name', c).textContent = o.name;
       }
     }
     // "Trocar cenário": optional free-text idea, only while ticked. Typing does
@@ -1494,6 +1606,19 @@ $('styleSetup').addEventListener('click', (e) => {
     renderSetup();
     return;
   }
+  const pb = e.target.closest('[data-preset]');
+  if (pb) {
+    const pr = STYLE_PRESETS.find((x) => x.id === pb.dataset.preset);
+    const {elements, ...rest} = pr.picks;
+    Object.assign(S.style, rest);
+    S.style.elements = { ...S.style.elements, ...elements };
+    renderSetup();
+    return;
+  }
+  const ct = e.target.closest('[data-ctheme]');
+  if (ct) { S.style.cardTheme = ct.dataset.ctheme; renderSetup(); return; }
+  const zm = e.target.closest('[data-zmode]');
+  if (zm) { S.style.zoomMode = zm.dataset.zmode; renderSetup(); return; }
   const fo = e.target.closest('[data-fgroup]');
   if (fo) {
     S.style.flash = { ...S.style.flash, [fo.dataset.fgroup]: fo.dataset.fval };
@@ -1533,6 +1658,13 @@ $('setupGo').addEventListener('click', async () => {
     // only meaningful when flashCut is on; the watcher prints it then
     // only meaningful when sceneSwap is on ('' = let the AI suggest from the theme)
     sceneIdea: S.style.elements.sceneSwap ? (S.style.sceneIdea || '').trim() : '',
+    // the light card theme and the beats-only punch-in are picks of their own;
+    // `preset` only says the picks still equal a preset (null once edited away)
+    cardTheme: S.style.cardTheme,
+    cardThemeName: CARD_THEMES.find((o) => o.id === S.style.cardTheme)?.name,
+    zoomMode: S.style.zoomMode,
+    zoomModeName: ZOOM_MODES.find((o) => o.id === S.style.zoomMode)?.name,
+    preset: STYLE_PRESETS.find(presetMatches)?.id || null,
     flash: { ...S.style.flash },
     flashNames: {
       kind: FLASH_OPTS.kind.find((o) => o.id === S.style.flash.kind)?.name,

@@ -116,6 +116,8 @@
             <button data-p2="media" role="tab">Mídia da edição</button>
           </div>
           <h2>Como vamos montar a Fase 2?</h2>
+          <!-- presets fill the picks below in one click; every pick stays editable -->
+          <div id="optPresets" class="presets"></div>
         </div>
 
         <!-- Medium-width card only (container query in app.css): headline,
@@ -139,6 +141,10 @@
             <span class="group-note" id="accentNote"></span>
           </div>
           <div id="optAccent" class="swatches"></div>
+          <!-- inside the accent's group on purpose: the grid places groups by
+               area, and the card theme is the same kind of "paint" decision -->
+          <div class="group-head card-theme-head"><span class="group-title">Cards de interface</span></div>
+          <div id="optCardTheme" class="flash-chips"></div>
         </div>
 
         <!-- flash sub-options: shown only while "Flash na transição" is ticked -->

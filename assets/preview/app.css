@@ -2091,3 +2091,35 @@ img.asset-thumb { object-fit: contain; }
 
 /* a hidden shelf tab or tab bar must really disappear (display:flex wins over [hidden]) */
 .media-tabs[hidden], .media-tab[hidden] { display: none; }
+
+/* ---------- presets (setup head) + card theme chips ----------
+   A preset is a shortcut, not a mode: lit only while the picks still match it. */
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+  background: var(--glass);
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  padding: 4px 12px 4px 4px;
+  cursor: pointer;
+}
+.preset:hover { border-color: rgba(255, 255, 255, 0.22); }
+.preset.on { color: var(--text); border-color: var(--brand); background: rgba(139, 92, 246, 0.2); }
+.preset-mock { width: 22px; height: 39px; display: block; }
+.preset-mock svg { width: 100%; height: 100%; display: block; }
+.card-theme-head { margin-top: 8px; }
+/* 22×14 swatch of each card look over a dark "shot" */
+.fx-card { position: relative; width: 22px; height: 14px; border-radius: 3px; overflow: hidden; background: linear-gradient(135deg, #2b3550, #151b2b); }
+.fx-card::after { content: ''; position: absolute; left: 3px; right: 3px; top: 4px; bottom: 3px; border-radius: 2px; }
+.fx-card-dark::after { background: rgba(21, 23, 28, 0.95); border: 1px solid #3a3f4a; }
+.fx-card-light::after { background: rgba(255, 255, 255, 0.86); box-shadow: inset 4px -2px 0 -2px #007aff; }
+.chk-sub.flash-chips { padding: 0 0 2px 26px; }
+/* caixa headline demo: Instagram text background — square black box per line */
+.hl-caixa { display: flex; flex-direction: column; align-items: center; }
+.hl-caixa .hl-block { background: #000; color: #fff; font-weight: 600; padding: 0.02em 0.2em 0.06em; }
