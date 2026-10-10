@@ -75,6 +75,7 @@ cached, so reuse an approved EDL and skip `cut.mp4`/preview.
 First-time install lives in `install.md`. On cold start just verify:
 
 - **Transcription needs NO API key.** WhisperX ships as a dependency: `uv sync` is the whole install. It transcribes with Whisper and then runs FORCED ALIGNMENT (wav2vec2) against the waveform, so word times are measured, not inferred — 93% of words land inside a real speech region and the end of speech is placed within 10ms (measured against `speech_regions.py`). Models download once on first run and cache. Speed is ~realtime and improves with length (loading the model is a fixed ~18s: a 16s clip took 23s, a 166s source took 109s).
+- **"MEMÓRIA ESGOTADA" from `transcribe.py`** means macOS swap is nearly full: the model load would page at 2–6% CPU and look hung forever (it never errors). Have the user close heavy apps or restart the Mac; never just wait. A transcription sitting at low CPU for minutes is the same symptom — check `sysctl vm.swapusage` before blaming the model or the VAD.
 - A `/UNALIGNED` suffix in `_transcription_backend` means no wav2vec2 model existed for the detected language, so the word times are the decoder's own — coarse, and not safe for Phase-2 karaoke captions. Say so if it happens.
 - `ffmpeg` + `ffprobe` on PATH; Python deps (`uv sync`); Node 18+ for Phase 2. `yt-dlp` ships with the Python deps, so URL sources need no extra install.
 - The `remotion-best-practices` skill for Phase-2 domain knowledge (install from https://github.com/remotion-dev/skills if missing).

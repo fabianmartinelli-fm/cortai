@@ -49,6 +49,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -73,6 +75,33 @@ def _whisperx_device() -> tuple[str, str]:
     except Exception:
         pass
     return "cpu", "int8"
+
+
+def memory_preflight() -> None:
+    """Refuse to start when macOS swap is nearly exhausted.
+
+    Loading the Whisper model needs ~1.5 GB. With swap almost full the process
+    does not fail — it sits paging at 2–6% CPU after "Performing voice activity
+    detection…" and looks hung for as long as anyone waits. Measured 2026-10-10:
+    21.8 of 22.5 GB swap used, two runs stalled 15+ min on a 3.6-min clip, and
+    switching the VAD to silero stalled the same way. Saying so up front beats a
+    silent stall. Override with FM_CUT_IGNORE_MEMORY=1.
+    """
+    if sys.platform != "darwin" or os.environ.get("FM_CUT_IGNORE_MEMORY") == "1":
+        return
+    try:
+        out = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout
+        vals = dict(re.findall(r"(total|used|free) = ([\d.]+)M", out))
+        used, free = float(vals["used"]), float(vals["free"])
+    except Exception:
+        return  # can't measure — don't block on it
+    if used > 8192 and free < 2048:
+        sys.exit(
+            f"MEMÓRIA ESGOTADA: swap {used / 1024:.1f} GB usados, só {free / 1024:.1f} GB livres.\n"
+            "A transcrição ficaria parada trocando memória com o disco (parece travada, não dá erro).\n"
+            "Feche apps pesados (abas do Chrome, máquinas virtuais, dev servers esquecidos) ou reinicie\n"
+            "o Mac e rode de novo. Para forçar mesmo assim: FM_CUT_IGNORE_MEMORY=1."
+        )
 
 
 def call_whisperx(
@@ -244,6 +273,7 @@ def transcribe_one(
             print(f"cached: {out_path.name}")
         return out_path
 
+    memory_preflight()
     duration = _probe_duration(video)
     if verbose:
         print(f"  extracting audio from {video.name} "
