@@ -1,6 +1,6 @@
 ---
 name: fm-cut
-description: Editor de Vídeos com IA (skill fm-cut) — FM Solutions' conversation-driven video editor (a fork of Edvid). Conversation-driven video editing for short-form vertical (Reels, TikTok, Shorts) and longform horizontal video. Use when asked to cut, grade, caption, add graphics, create a soundtrack, transcribe, or prepare video edits. Run Phase 1 (audio-led clean cut and grade), obtain approval, then build Phase 2 Remotion visuals and audio, and finish with the Phase 3 publication caption.
+description: Editor de Vídeos com IA (skill fm-cut) — FM Solutions' conversation-driven video editor (a fork of Edvid). Conversation-driven video editing for short-form vertical (Reels, TikTok, Shorts) and longform horizontal video. Use when asked to cut, grade, caption, add graphics, create a soundtrack, transcribe, or prepare video edits — and to START a video from a topic, before recording: `/fm-cut roteiro [tema]`, "cria um roteiro", "roteiro pra gravar", "tema pra gravar" run the optional Phase 0 (research a trending theme, write the Reel script, plain text for the phone teleprompter). Run Phase 1 (audio-led clean cut and grade), obtain approval, then build Phase 2 Remotion visuals and audio, and finish with the Phase 3 publication caption.
 ---
 
 # Editor de Vídeos com IA (`/fm-cut`)
@@ -14,7 +14,7 @@ description: Editor de Vídeos com IA (skill fm-cut) — FM Solutions' conversat
 
 ## Principle
 
-1. **Two phases, one gate between them.** PHASE 1 is the clean cut + color grade; PHASE 2 is captions, graphics and images. (Hard Rule 1 enforces the gate.) Every edit then ENDS with PHASE 3: the publication caption (see below).
+1. **Two phases, one gate between them.** PHASE 1 is the clean cut + color grade; PHASE 2 is captions, graphics and images. (Hard Rule 1 enforces the gate.) Every edit then ENDS with PHASE 3: the publication caption (see below). An optional PHASE 0 writes the script before anything is recorded.
 2. **LLM reasons from raw transcript + on-demand visuals.** The only derived artifact that earns its keep is the packed phrase-level transcript (`takes_packed.md`). Everything else you derive at decision time.
 3. **Audio is primary, visuals follow.** Cut candidates come from speech boundaries and silence gaps.
 4. **Ask → confirm → execute → iterate → persist.** Never touch the cut until the user confirms the strategy in plain English.
@@ -54,6 +54,7 @@ cached, so reuse an approved EDL and skip `cut.mp4`/preview.
 ├── <source files, untouched>
 └── edit/
     ├── project.md               ← memory; appended every session
+    ├── roteiro.md               ← PHASE 0 (optional): script written before recording
     ├── takes_packed.md          ← phrase-level transcripts, the primary reading view
     ├── edl.json                 ← cut decisions (Phase 1)
     ├── transcripts/<name>.json  ← cached word-level transcripts (WhisperX, local)
@@ -119,7 +120,7 @@ Every edit session gets the same interactive interface in the user's preview pan
     "style": {"edit": "split", "captions": "karaoke",
               "elements": {"tracking": false, "zoomAuto": true, "zoomCuts": true, "musicAI": false}}}
    ```
-   (`captions`/`editData`/`finalVideo`/`post` only when they exist; `post` → `post.json` unlocks the Postagem tab; the Fase-2 tab plays `finalVideo` — the render WITH captions/inserts — while Fase 1 plays the clean cut; `sourceDurations` lets the UI clamp take extensions; `awaitingStyle`/`style` drive the Estilo tab below.)
+   (`captions`/`editData`/`finalVideo`/`post`/`roteiro` only when they exist; `post` → `post.json` unlocks the Postagem tab; `roteiro` → `roteiro.md` shows its "Texto para gravar" with a Copiar button while no cut exists; the Fase-2 tab plays `finalVideo` — the render WITH captions/inserts — while Fase 1 plays the clean cut; `sourceDurations` lets the UI clamp take extensions; `awaitingStyle`/`style` drive the Estilo tab below.)
 2. Select the runtime adapter; never invoke another host's tools.
 
    - **Claude Code:** ensure `.claude/launch.json` has the config (adjust `--root` per session). The server takes the port by flag only, so pass the harness-assigned `$PORT` and set `autoPort`: `{"name": "edvid-preview", "runtimeExecutable": "sh", "runtimeArgs": ["-c", "exec python3 <skill>/helpers/preview_server.py --root '<edit>' --port \"$PORT\""], "autoPort": true, "port": 4820}`. Run `preview_start` with name `edvid-preview`, then arm `Monitor(command="python3 <skill>/helpers/watch_edits.py '<edit>'", description="escolhas e marcações salvas no preview", persistent=true)` **in the same turn**.
@@ -267,6 +268,17 @@ Then delete `preview_edits.json` and update `state.json`.
 
 ---
 
+# PHASE 0 — Roteiro (optional, before recording)
+
+When the user starts from a topic instead of footage (`/fm-cut roteiro [tema]`,
+"cria um roteiro", "tema pra gravar"), **read `references/roteiro.md`**. It
+researches a trending theme (3 options when none is given), writes the Reel
+with the `fabian-content` skill's voice and rules, and saves
+`<edit>/roteiro.md` in a new project: **Texto para gravar** (plain spoken text
+for the phone teleprompter), Texto na tela, Mapa de edição and Legenda do post.
+No teleprompter.html. The user records and imports in the preview; Phase 1
+starts as usual from "Processar vídeos".
+
 # PHASE 1 — Clean cut + color grade
 
 Goal: best take of every beat, cut on silence, graded image, clean `cut.mp4` for approval. No text, no graphics.
@@ -280,7 +292,7 @@ Goal: best take of every beat, cut on silence, graded image, clean `cut.mp4` for
    announces it. That button IS the go for Phase 1, so run steps 1–7 without
    re-asking what the user already set, then delete the file. An aspect other
    than `source` goes into the EDL as `"aspect"` (see below).
-1. **Inventory.** URL source? `ingest_url.py` first (`--section` when only a range of a longform video matters). `ffprobe` every source. `transcribe_batch.py` (or `transcribe.py`) → `pack_transcripts.py` → read `takes_packed.md`. Note dimensions/orientation and whether it looks flat/LOG. Material you can't picture from the transcript → `watch_video.py` for a one-Read visual survey.
+1. **Inventory.** URL source? `ingest_url.py` first (`--section` when only a range of a longform video matters). `ffprobe` every source. `transcribe_batch.py` (or `transcribe.py`) → `pack_transcripts.py` → read `takes_packed.md`. Note dimensions/orientation and whether it looks flat/LOG. Material you can't picture from the transcript → `watch_video.py` for a one-Read visual survey. **`<edit>/roteiro.md` exists (Phase 0)?** Its "Texto para gravar" is the intended script: map every take to its paragraphs and list paragraphs missing from all takes or recorded more than once — that list goes into the strategy (step 5).
 2. **Pre-scan** `takes_packed.md` for verbal slips, mis-speaks, and dead-air-stretched words (Whisper stretches a word's end across silence — verify long "phrases" against `speech_regions.py`/waveform before trusting them). **Then run `voice_levels.py` on every source** — the transcript is level-blind, so an inaudible passage reads exactly like a normal one. Anything it flags is a decision to make BEFORE the EDL: boost it with `gain_db`, or cut the take entirely.
 3. **Converse.** Describe what you see; ask questions shaped by the material (content type, target length/aspect, pacing, must-keep/must-cut). No fixed checklist.
 4. **Detect the colour profile — do NOT ask.** Run `detect_color.py <source>`.
@@ -414,7 +426,11 @@ Tune per voice: brighter → raise treble/3.2k; warmer → back those off, lift 
 You are editing a <type> video. Pick the best take of each beat and assemble
 chronologically by beat, not clip order.
 INPUTS: takes_packed.md; narrative context (2 sentences); speaker note;
-expected structure (archetype or invent); verbal slips to avoid; target runtime.
+expected structure (archetype or invent); verbal slips to avoid; target runtime;
+intended script when roteiro.md exists ("Texto para gravar" — one paragraph =
+one beat, in order; pick the best take per paragraph, set "beat" to it, and
+report paragraphs no take covers or covered twice; ad-libs that improve on the
+script are allowed, say so in "reason").
 Archetypes: launch (HOOK→PROBLEM→SOLUTION→BENEFIT→EXAMPLE→CTA); tutorial
 (INTRO→SETUP→STEPS→GOTCHAS→RECAP); interview (Q→A→FOLLOWUP…); essay
 (COLD-OPEN→THESIS→POINTS→COUNTER→CONCLUSION→CTA); vlog; or invent.
@@ -494,7 +510,10 @@ The cut is approved and the user picked the style in the UI (`preview_style.json
 → **read `references/director.md` first** (the director's pass: theme, beat map,
 scene plan for approval, depth/placement measured per item, hero words,
 lettering, motion, transitions, sound, light, retention, pre-delivery
-checklist), then load **one** track file and build exactly what was picked:
+checklist), then load **one** track file and build exactly what was picked.
+If `<edit>/roteiro.md` exists, its "Mapa de edição" is the starting scene plan:
+re-time it to the real cut, drop rows whose line was not kept, and still show it
+for approval.
 
 - **Vertical / Reels / TikTok / Shorts → read `references/shortform.md`.** Karaoke captions, static hook headline, dynamic camera, inserts, behind-the-subject, SFX, soundtrack.
 - **Horizontal / YouTube / tutorial / vlog → read `references/longform.md`.** Retention cut is there too (read it BEFORE Phase 1 on longform jobs), B-roll, lower-thirds, chapter cards, callouts, .srt + chapters, soundtrack.
@@ -518,6 +537,8 @@ too; `--session <id>` isolates one.
 Right after `final.mp4` is delivered, **read `references/post-caption.md`** and
 write `<edit>/post.json`: caption per network (Instagram, TikTok, YouTube Shorts;
 LinkedIn when the user posts there), YouTube title, hashtags, search keywords.
+A Phase-0 `roteiro.md` carries a "Legenda do post" draft — refine it, don't
+start over.
 Set `"post": "post.json"` + `"phase": 4` in `state.json` — the **Postagem** tab
 unlocks, where the user edits, toggles hashtags and copies. No gate before it;
 it ships in the same turn as the final render. The user's own profile/brand

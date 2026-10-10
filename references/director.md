@@ -43,7 +43,9 @@ Nothing is built before step 4 is approved. Steps 1–3 cost minutes and save re
    `#  t_in–t_out | spoken line (short) | viewer must understand | ONE visual idea`.
    If the "must understand" cell is empty or repeats the caption, the visual idea
    is `—` (talking head). Expect 30–50% of beats to be `—`.
-4. **Scene plan table for approval** (show it, wait for yes):
+4. **Scene plan table for approval** (show it, wait for yes). A Phase-0
+   `<edit>/roteiro.md` "Mapa de edição" is the first draft of this table —
+   re-time it to the cut, keep its on-screen ideas where the beat survived:
 
    | # | t | fala | entende | recurso | depth · zona | legenda | som | entrada |
    |---|---|---|---|---|---|---|---|---|
