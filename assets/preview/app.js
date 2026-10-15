@@ -12,7 +12,7 @@
    a programmatic `.click()` worked, which is what makes it confusing to diagnose)
    and the needle jumped to 0, since the gutter sits left of t=0.
 */
-/* Editor de Vídeos com IA (FM Solutions — skill /fm-cut, fork of Edvid) — interactive editing timeline.
+/* Cortaí (FM Solutions — skill /cortai, fork of Edvid) — interactive editing timeline.
  * IMMUTABLE app: everything per-session comes from /api/state (state.json,
  * edl.json) + /gen/* (waveform, thumbs) + /media/* (video, captions, edit-data).
  * User adjustments are POSTed to /api/save → <edit>/preview_edits.json and
@@ -83,7 +83,7 @@ const ICON = {
 };
 
 /* ---------- style catalog (the Fase 1 → Fase 2 gate) ----------
- * The one place that knows which looks the Editor de Vídeos com IA can build. It is APP-level, not
+ * The one place that knows which looks the Cortaí can build. It is APP-level, not
  * session-level: a new editing style or caption style is a new entry here plus
  * its implementation in the track reference — never a per-session UI.
  * The user's pick ships to <edit>/preview_style.json; the skill reads it once,
@@ -243,6 +243,12 @@ const STYLE_CATALOG = {
  * built only from options that exist on their own in the groups below.
  */
 const STYLE_PRESETS = [
+  {
+    id: 'vidro-claro-cinematico', name: 'Vidro claro · Cinema',
+    picks: {edit:'limpa', headline:'misto', captions:'karaoke', cardTheme:'light', zoomMode:'beats',
+      elements:{tracking:false,zoomAuto:true,zoomCuts:true,titleCard:true,flashCut:false,musicAI:true,sfx:true,sceneSwap:false}},
+    mock: `<svg viewBox="0 0 66 118" xmlns="http://www.w3.org/2000/svg"><rect width="66" height="118" rx="7" fill="#f3f0e9"/><rect x="7" y="12" width="48" height="8" rx="2" fill="#161a20"/><rect x="7" y="24" width="35" height="8" rx="2" fill="currentColor"/><rect x="7" y="47" width="52" height="42" rx="7" fill="white"/><path d="M16 78V60M29 78V55M42 78V70" stroke="currentColor" stroke-width="8"/><rect x="13" y="100" width="37" height="5" rx="2" fill="#161a20"/></svg>`,
+  },
   {
     // @thaismartan reference: light iOS glass cards, white title card, quiet
     // captions that step aside for the cards, punch-in only on block changes,
@@ -1011,7 +1017,7 @@ async function applyState(data) {
   S.cost = data.cost || null;
   renderCost();
 
-  $('projectName').textContent = S.state.project || 'Editor de Vídeos com IA';
+  $('projectName').textContent = S.state.project || 'Cortaí';
   $('stateMessage').textContent = S.state.message || '';
 
   const ranges = (data.edl && data.edl.ranges) || [];
@@ -1388,12 +1394,14 @@ function renderAccents() {
 
 const accentUsed = () =>
   ACCENT_USERS.headlines.includes(S.style.headline)
-  || ACCENT_USERS.captions.includes(S.style.captions);
+  || ACCENT_USERS.captions.includes(S.style.captions)
+  || S.style.cardTheme === 'light';
 
 function updateAccentNote() {
   const where = [
     ACCENT_USERS.headlines.includes(S.style.headline) && 'na headline',
     ACCENT_USERS.captions.includes(S.style.captions) && 'na legenda',
+    S.style.cardTheme === 'light' && 'nos cards e gráficos',
   ].filter(Boolean);
   $('accentNote').textContent = where.length
     ? `aplicada ${where.join(' e ')}`
@@ -1650,7 +1658,7 @@ $('setupGo').addEventListener('click', async () => {
     accent: S.style.accent,
     accentName: accentName(S.style.accent),
     // whether the picked styles actually paint it — so the skill does not go
-    // hunting for an accent in a look that has none
+    // hunting for an accent in a text style that has none; light graphics use it
     accentUsed: accentUsed(),
     elements: { ...S.style.elements },
     elementNames: STYLE_CATALOG.elements
@@ -2406,7 +2414,7 @@ function setEditorH(h, persist = true) {
   ec.classList.toggle('sized', h != null);
   ec.style.height = h == null ? '' : `${Math.round(h)}px`;
   ec.style.maxHeight = h == null ? '' : 'none';
-  if (persist) { try { localStorage.setItem('fmcut.editorH', h == null ? '' : String(Math.round(h))); } catch (e) { /* private */ } }
+  if (persist) { try { localStorage.setItem('cortai.editorH', h == null ? '' : String(Math.round(h))); } catch (e) { /* private */ } }
   requestAnimationFrame(() => { fitZoom(); renderAll(); fitPlayer(); });
 }
 splitterEl.addEventListener('pointerdown', (e) => {
@@ -2432,7 +2440,7 @@ splitterEl.addEventListener('pointermove', (e) => {
   setEditorH($('editorCol').getBoundingClientRect().height);
 }));
 splitterEl.addEventListener('dblclick', () => setEditorH(null));
-try { const h = +localStorage.getItem('fmcut.editorH'); if (h) setEditorH(h, false); } catch (e) { /* private */ }
+try { const h = +localStorage.getItem('cortai.editorH'); if (h) setEditorH(h, false); } catch (e) { /* private */ }
 
 // ---------- correction markers: button, chips, editor ----------
 $('markIcon').innerHTML = ICON.flag;
@@ -2920,7 +2928,7 @@ function renderMedia() {
     html += `<div><div class="media-group-title">Vídeos para cortar · ordem da história${src.length > 1 ? ' · arraste para ordenar' : ''}</div>${src.length
       ? `<div class="media-grid">${src.map((v, i) => mediaCard(v.url, v.name, mb(v.size),
           { video: true, order: src.length > 1 ? i + 1 : 0, dragName: src.length > 1 ? v.name : '', removeScope: 'source', playIndex: i })).join('')}</div>`
-      : '<p class="media-empty">Importe as gravações que vão ser cortadas, na ordem da história.</p>'}</div>`;
+      : '<p class="media-empty">Os vídeos que você mandar no chat com <b>/cortai</b> aparecem aqui, na ordem da história. Faltou um take? Importe ou arraste pra cá.</p>'}</div>`;
     html += `<p class="media-empty media-foot">Imagens e vídeos de apoio (site oficial, B-roll, prints) entram na Fase 2 → Mídia da edição.</p>`;
   }
   $('mediaList').innerHTML = html;
@@ -3119,7 +3127,7 @@ $('mediaList').addEventListener('dragstart', (e) => {
   const c = e.target.closest('.media-card[data-src]');
   if (!c) return;
   dragName = c.dataset.src;
-  e.dataTransfer.setData('text/x-fmcut', dragName);
+  e.dataTransfer.setData('text/x-cortai', dragName);
   e.dataTransfer.effectAllowed = 'move';
   c.classList.add('drag-src');
 });
@@ -3219,7 +3227,7 @@ function renderFormat() {
   $('btnProcess').disabled = !n;
   $('processHint').textContent = n
     ? `${n} vídeo${n > 1 ? 's' : ''}, na ordem da galeria`
-    : 'importe o vídeo bruto primeiro';
+    : 'mande os vídeos no chat com /cortai';
 }
 $('formatOpts').addEventListener('click', (e) => {
   const b = e.target.closest('[data-aspect]');

@@ -6,7 +6,7 @@ then wait for the recording to land in the preview. Nothing here touches video.
 
 **Voice, research and script rules are NOT here.** They live in the profile
 skill `~/.claude/skills/fabian-content/` and are read from there every time —
-never copied into fm-cut:
+never copied into cortai:
 
 | Read | For |
 |---|---|
@@ -18,15 +18,15 @@ never copied into fm-cut:
 | `modules/reels-roteiro.md` | steps 1–3 (brief, research, write) |
 
 From `modules/reels-roteiro.md` **skip** step 4's `teleprompter.html` and its
-output folder: the files go to the fm-cut project (below). Profile default is
+output folder: the files go to the cortai project (below). Profile default is
 **@fabianmartinelli**. Only when the user names **@fmsolutions.ai**, switch to
 the brand register and the brand CTA (diagnóstico / site), as fabian-content
 notes for that profile.
 
 ## 1. Entry
 
-`/fm-cut roteiro [tema]`, or any "cria um roteiro", "tema pra gravar", "o que eu
-gravo hoje" inside fm-cut.
+`/cortai roteiro [tema]`, or any "cria um roteiro", "tema pra gravar", "o que eu
+gravo hoje" inside cortai.
 
 - **Theme given** → go to 3.
 - **No theme** → 2.

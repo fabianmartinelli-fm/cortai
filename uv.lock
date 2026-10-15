@@ -602,6 +602,44 @@ wheels = [
 ]
 
 [[package]]
+name = "cortai"
+version = "1.0.0"
+source = { editable = "." }
+dependencies = [
+    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "opencv-python-headless" },
+    { name = "pillow" },
+    { name = "requests" },
+    { name = "whisperx" },
+    { name = "yt-dlp" },
+]
+
+[package.optional-dependencies]
+animations = [
+    { name = "manim", version = "0.19.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "manim", version = "0.20.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+]
+matting = [
+    { name = "torch" },
+    { name = "torchvision" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "manim", marker = "extra == 'animations'" },
+    { name = "numpy" },
+    { name = "opencv-python-headless", specifier = "==4.10.0.84" },
+    { name = "pillow" },
+    { name = "requests" },
+    { name = "torch", marker = "extra == 'matting'" },
+    { name = "torchvision", marker = "extra == 'matting'" },
+    { name = "whisperx" },
+    { name = "yt-dlp" },
+]
+provides-extras = ["animations", "matting"]
+
+[[package]]
 name = "ctranslate2"
 version = "4.8.1"
 source = { registry = "https://pypi.org/simple" }
@@ -718,44 +756,6 @@ source = { registry = "https://pypi.org/simple" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e8/2d/d2a548598be01649e2d46231d151a6c56d10b964d94043a335ae56ea2d92/flatbuffers-25.12.19-py2.py3-none-any.whl", hash = "sha256:7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4", size = 26661, upload-time = "2025-12-19T23:16:13.622Z" },
 ]
-
-[[package]]
-name = "fm-cut"
-version = "1.0.0"
-source = { editable = "." }
-dependencies = [
-    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "opencv-python-headless" },
-    { name = "pillow" },
-    { name = "requests" },
-    { name = "whisperx" },
-    { name = "yt-dlp" },
-]
-
-[package.optional-dependencies]
-animations = [
-    { name = "manim", version = "0.19.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "manim", version = "0.20.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-]
-matting = [
-    { name = "torch" },
-    { name = "torchvision" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "manim", marker = "extra == 'animations'" },
-    { name = "numpy" },
-    { name = "opencv-python-headless", specifier = "==4.10.0.84" },
-    { name = "pillow" },
-    { name = "requests" },
-    { name = "torch", marker = "extra == 'matting'" },
-    { name = "torchvision", marker = "extra == 'matting'" },
-    { name = "whisperx" },
-    { name = "yt-dlp" },
-]
-provides-extras = ["animations", "matting"]
 
 [[package]]
 name = "fonttools"

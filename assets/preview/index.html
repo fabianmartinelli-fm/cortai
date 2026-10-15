@@ -3,20 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Editor de Vídeos com IA — FM Solutions</title>
-<link rel="icon" href="/assets/fm-logo.png">
+<title>Cortaí</title>
+<link rel="icon" href="/assets/cortai-mark.svg" type="image/svg+xml">
+<!-- The panel's own type (Geist, Geist Mono, Bricolage Grotesque) is self-hosted
+     in assets/preview/fonts and declared in app.css: the chrome works offline. -->
+<link rel="preload" href="/assets/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Poppins italic 900 + Playfair italic 900 are NOT decoration here: the caption
      previews render the real template styles, and the stacked style is built out
-     of exactly these faces (see STACK_MIXED in StackedCaptions.tsx). -->
-<link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,600;0,700;0,800;0,900;1,900&family=Playfair+Display:ital,wght@1,900&family=Lora:ital,wght@0,400;0,600;1,400;1,600&family=Libre+Baskerville:wght@700&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+     of exactly these faces (see STACK_MIXED in StackedCaptions.tsx). Content
+     fonts only: if they fail offline, only the Fase 2 style previews degrade. -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,600;0,700;0,800;0,900;1,900&family=Playfair+Display:ital,wght@1,900&family=Lora:ital,wght@0,400;0,600;1,400;1,600&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
 
 <header class="glass">
-  <div class="logo-chip" title="Editor de Vídeos com IA · FM Solutions — baseado no Edvid (Creator Factory, MIT)"><img src="/assets/fm-logo-white.png" alt="FM Solutions"><span class="product-tag">Editor de Vídeos com IA</span></div>
+  <!-- Cortaí lockup: jump-cut mark (inline so it takes currentColor) + wordmark.
+       Mark geometry lives in cortai-mark.svg too; keep both in sync. -->
+  <div class="logo-chip" title="Cortaí, por FM Solutions">
+    <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M5 3.5 11.5 7.18 9.5 17.95 5 20.5Z"/><path d="M14.81 7.23 20.4 10.4 13.5 14.31Z"/></svg>
+    <span class="product-tag" aria-label="Cortaí">corta<span class="ai" aria-hidden="true">í</span></span>
+  </div>
   <div class="head-info">
     <div id="projectName" class="project-name">—</div>
     <div id="stateMessage" class="state-message"></div>
@@ -192,9 +201,13 @@
     </section>
     <section id="emptyState" class="empty ws-card glass hidden">
       <div class="empty-inner">
-        <h2>Aguardando o primeiro corte</h2>
-        <p>Importe o vídeo bruto no painel <b>Mídia</b>, ao lado, e peça ao Claude
-          para começar a edição. A timeline aparece aqui assim que o <code>cut.mp4</code> existir.</p>
+        <svg class="empty-mark" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M5 3.5 11.5 7.18 9.5 17.95 5 20.5Z"/><path d="M14.81 7.23 20.4 10.4 13.5 14.31Z"/></svg>
+        <h2>Manda os takes no chat que a gente corta.</h2>
+        <p>Escreva <code>/cortai</code> no chat junto com os vídeos: cole os caminhos,
+          a pasta inteira ou arraste os arquivos pra conversa.</p>
+        <p>O que você mandou aparece em <b>Mídia</b>, ao lado. Confira se está tudo lá,
+          ponha na ordem da história ou adicione o take que faltou. O player e a
+          timeline abrem aqui assim que o primeiro corte ficar pronto.</p>
         <!-- Fase 0: state.roteiro → roteiro.md. Read-only "Texto para gravar",
              copied into the phone's teleprompter app. Filled by loadRoteiro(). -->
         <div id="roteiroBox" class="roteiro hidden">
@@ -359,9 +372,10 @@
     <li><span><kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd></span><span>desfazer / refazer</span></li>
     <li><span>divisória</span><span>arraste a linha acima da timeline para aumentar ou diminuir</span></li>
   </ul>
-  <p class="help-credit"><b>Editor de Vídeos com IA</b> (skill <code>/fm-cut</code>) — adaptado pela FM Solutions a partir do
+  <p class="help-credit"><b>Cortaí</b> (skill <code>/cortai</code>) — adaptado pela FM Solutions a partir do
     <a href="https://github.com/fillrochaa/edvid" target="_blank" rel="noopener">Edvid</a>,
     de Creator Factory (licença MIT).</p>
+  <p class="help-credit">Um produto FM Solutions. Fontes Geist e Bricolage Grotesque (SIL OFL 1.1).</p>
 </div>
 
 <div id="noteEditor" class="note-editor glass hidden">

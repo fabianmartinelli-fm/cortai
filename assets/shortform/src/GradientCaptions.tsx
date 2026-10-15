@@ -54,7 +54,10 @@ const ENTER = 5; // frames
 const MAX_HOLD_MS = 1500; // a block never lingers longer than this past its last word
 
 const HOOK_END_MS = E.hook?.enabled ? (E.hook.endSec ?? 0) * 1000 : 0;
-const TOP_TAKEN: {start: number; end: number}[] = [...(E.stage ?? []), ...HEROES];
+// the editorial effects own the top band (masthead, clippings, back panels), and
+// so do the glass word, the paper stickers and the doodles round the head
+const FX_TOP = ((E as {effects?: {type: string; start: number; end: number}[]}).effects ?? []).filter((x) => ['headlineWall', 'uiWorld', 'coverStory', 'glassType', 'paperCut', 'doodleBoil'].includes(x.type));
+const TOP_TAKEN: {start: number; end: number}[] = [...(E.stage ?? []), ...HEROES, ...FX_TOP];
 
 // pt-BR function words — never an emphasis, never the last word of a line
 const STOP = new Set(

@@ -25,8 +25,11 @@ import {
   spring,
 } from 'remotion';
 import {loadFont} from '@remotion/google-fonts/Poppins';
-import {Sfx} from './Main';
+import {Sfx, DynamicVideo, cameraAt} from './Main';
+import {PresetBackdrop, ACCENT} from './Stage';
+import type {Scene} from './Stage';
 import editData from '../public/edit-data.json';
+import personData from '../public/person_box.json';
 
 const {fontFamily} = loadFont('normal', {weights: ['400', '600', '900']});
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -65,7 +68,11 @@ const LAYOUT = {
 // blooms, with a click on the cut. Data, not JSX — `transitions` in
 // edit-data.json — so the windows stay visible to the preview timeline and
 // retimeable without touching code.
-type CutFlash = {at: number; intensity?: number; sfx?: string; volume?: number; kind?: 'beam' | 'white' | 'zoom' | 'glitch'};
+type CutFlash = {
+  at: number; intensity?: number; sfx?: string; volume?: number; kind?: 'beam' | 'white' | 'zoom' | 'glitch' | 'mask';
+  // kind "mask" only (see MASK REVEAL below)
+  shape?: 'silhouette' | 'circle' | 'diagonal'; frames?: number; bg?: Scene['bg'];
+};
 
 export const CustomGraphics: React.FC = () => {
   const d = editData as {
@@ -75,13 +82,17 @@ export const CustomGraphics: React.FC = () => {
     sceneTexts?: SceneText[];
   };
   const splits = d.splitInserts ?? [];
-  const flashes = d.transitions ?? [];
+  const flashes = (d.transitions ?? []).filter((t) => t.kind !== 'mask');
+  const masks = (d.transitions ?? []).filter((t) => t.kind === 'mask');
   return (
     <>
       {d.hookScrim ? <HookScrim {...d.hookScrim} /> : null}
       {splits.length ? <SplitScreen items={splits} /> : null}
       {(d.sceneTexts ?? []).map((t, i) => (
         <SceneTextCard key={i} {...t} />
+      ))}
+      {masks.map((t, i) => (
+        <MaskReveal key={`mr${i}`} t={t} />
       ))}
       {flashes.length ? <CutFlashes items={flashes} /> : null}
     </>
@@ -208,7 +219,7 @@ const CutFlashes: React.FC<{items: CutFlash[]}> = ({items}) => {
   if (!active) return null;
 
   const c = Math.round(active.at * fps) + VIDEO_LAG;
-  const kind: FlashKind = active.kind ?? style.kind ?? 'beam';
+  const kind: FlashKind = (active.kind as FlashKind | undefined) ?? style.kind ?? 'beam'; // 'mask' never gets here
   const k = (active.intensity ?? 1) * S.k;
   const t0 = c - S.lead;
   const p = (frame - t0) / Math.max(1, S.len - 1); // 0..1 across the window
@@ -308,6 +319,139 @@ const CutFlashes: React.FC<{items: CutFlash[]}> = ({items}) => {
       <Sequence from={c} durationInFrames={10} layout="none">
         <Sfx src={active.sfx ?? 'cut-click.mp3'} volume={active.volume ?? 0.9} />
       </Sequence>
+    </AbsoluteFill>
+  );
+};
+
+// ============ MASK REVEAL =====================================================
+// A new scene background opens BEHIND the speaker, starting ON the cut:
+// `transitions: [{at, kind: "mask", shape?, frames?, bg?}]`.
+//   silhouette (default) — his own outline (person_box.json) grows out from the
+//                          face until it fills the frame: the new world comes
+//                          out of him
+//   circle               — a disc from the face
+//   diagonal             — a slanted edge sweeping left → right
+// An accent rim rides the leading edge and dies as it lands. The speaker (matte)
+// stays on top the whole time. `frames` 10–16 (default 14). The new background
+// is `bg` or, by default, the bg of the `scenes[]` entry that starts at `at` —
+// give that scene `transition: "cut"` so this reveal IS its entrance and it
+// holds the new world after the last frame. Needs `matte.src` and person_box.
+type PB = {rows: number; box: (number[] | null)[]; profile: (number[] | null)[][]};
+const PBD = personData as unknown as PB;
+const fx = (v: number) => v.toFixed(1);
+const lerpN = (a: number, b: number, t: number) => a + (b - a) * t;
+const closedCurve = (pts: [number, number][]) => {
+  // closed Catmull-Rom → cubic Béziers
+  const n = pts.length;
+  let d = `M${fx(pts[0][0])} ${fx(pts[0][1])}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n];
+    const p1 = pts[i];
+    const p2 = pts[(i + 1) % n];
+    const p3 = pts[(i + 2) % n];
+    d += ` C${fx(p1[0] + (p2[0] - p0[0]) / 6)} ${fx(p1[1] + (p2[1] - p0[1]) / 6)}, ${fx(p2[0] - (p3[0] - p1[0]) / 6)} ${fx(p2[1] - (p3[1] - p1[1]) / 6)}, ${fx(p2[0])} ${fx(p2[1])}`;
+  }
+  return d + ' Z';
+};
+
+// the silhouette outline at a global frame, in canvas px, scaled by g about (ox, oy)
+function silhouette(gf: number, W: number, H: number, fps: number): {pts: [number, number][]; ox: number; oy: number} | null {
+  const i = Math.max(0, Math.min((PBD.box?.length ?? 0) - 1, gf - VIDEO_LAG));
+  const prof = PBD.profile?.[i];
+  if (!prof) return null;
+  const n = PBD.rows || prof.length;
+  const {S, tx, ty} = cameraAt(gf, W, H, fps);
+  const rows = prof.map((r, k) => (r ? {l: r[0], r: r[1], y: (k + 0.5) / n} : null)).filter((r): r is {l: number; r: number; y: number} => !!r);
+  if (rows.length < 3) return null;
+  const X = (x: number) => tx + x * W * S;
+  const Y = (y: number) => ty + y * H * S;
+  const top = rows[0];
+  const left = rows.map((r): [number, number] => [X(r.l), Y(r.y)]);
+  const right = rows.map((r): [number, number] => [X(r.r), Y(r.y)]).reverse();
+  const last = rows[rows.length - 1];
+  const pts: [number, number][] = [[X((top.l + top.r) / 2), Y(top.y - 0.6 / n)], ...left, [X(last.l), H + 80], [X(last.r), H + 80], ...right];
+  // the face: middle of the head rows (top ~25% of the silhouette)
+  const headRows = rows.slice(0, Math.max(2, Math.round(rows.length * 0.25)));
+  const ox = X(headRows.reduce((s, r) => s + (r.l + r.r) / 2, 0) / headRows.length);
+  const oy = Y(headRows[Math.floor(headRows.length / 2)].y);
+  return {pts, ox, oy};
+}
+
+const MaskBgBody: React.FC<{bg: NonNullable<Scene['bg']>; cam?: Scene['bgCamera']}> = ({bg, cam}) => {
+  const {width, height} = useVideoConfig();
+  const a = cam?.from ?? {};
+  const media: React.CSSProperties = {width, height, objectFit: 'cover'};
+  const body =
+    bg.kind === 'preset' ? <PresetBackdrop preset={bg.preset ?? 'studio'} />
+      : bg.kind === 'color' ? <AbsoluteFill style={{background: bg.color ?? '#0b0d12'}} />
+      : bg.kind === 'video' ? <OffthreadVideo src={staticFile(bg.src!)} muted style={media} />
+      : <Img src={staticFile(bg.src!)} style={media} />;
+  // the scene's own bgCamera start, so the hand-over to the scene is seamless
+  return <AbsoluteFill style={{transform: `translate(${a.x ?? 0}px, ${a.y ?? 0}px) scale(${a.scale ?? 1})`, transformOrigin: '50% 50%'}}>{body}</AbsoluteFill>;
+};
+
+const MaskReveal: React.FC<{t: CutFlash}> = ({t}) => {
+  const {fps} = useVideoConfig();
+  const d = editData as {scenes?: Scene[]; matte?: {src: string}};
+  const scene = (d.scenes ?? []).find((s) => s.bg && Math.abs(s.start - t.at) < 0.05);
+  const bg = t.bg ?? scene?.bg;
+  if (!bg || !d.matte) return null;
+  const c = Math.round(t.at * fps) + VIDEO_LAG;
+  const n = clamp(Math.round(t.frames ?? 14), 10, 16);
+  return (
+    <Sequence from={c} durationInFrames={n} layout="none">
+      <MaskRevealInner t={t} c={c} n={n} bg={bg} cam={t.bg ? undefined : scene?.bgCamera} matte={d.matte.src} />
+      {t.sfx ? <Sfx src={t.sfx} volume={t.volume ?? 0.2} /> : null}
+    </Sequence>
+  );
+};
+
+const MaskRevealInner: React.FC<{t: CutFlash; c: number; n: number; bg: NonNullable<Scene['bg']>; cam?: Scene['bgCamera']; matte: string}> = ({t, c, n, bg, cam, matte}) => {
+  const f = useCurrentFrame();
+  const {fps, width: W, height: H} = useVideoConfig();
+  // the last frame is fully open: the scene behind takes over on the next one
+  const p = interpolate(f, [0, n - 1], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.45, 0, 0.3, 1)});
+  const shape = t.shape ?? 'silhouette';
+  const sil = shape === 'silhouette' ? silhouette(c + f, W, H, fps) : null;
+  const ox = sil?.ox ?? W / 2;
+  const oy = sil?.oy ?? H * 0.33;
+  let d = '';
+  if (sil) {
+    // grow to the smallest scale that swallows the top corners and the sides
+    const inside = (pts: [number, number][], x: number, y: number) => {
+      let c = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [xi, yi] = pts[i];
+        const [xj, yj] = pts[j];
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+      }
+      return c;
+    };
+    const scaled = (g: number) => sil.pts.map(([x, y]): [number, number] => [ox + (x - ox) * g, oy + (y - oy) * g]);
+    let G = 1.5;
+    while (G < 14 && ![[0, 0], [W, 0], [0, oy], [W, oy]].every(([x, y]) => inside(scaled(G), x, y))) G += 0.25;
+    d = closedCurve(scaled(Math.pow(G * 1.02, p))); // geometric: an even perceived speed
+  } else if (shape === 'circle') {
+    const R = Math.hypot(Math.max(ox, W - ox), Math.max(oy, H - oy)) * 1.02 * p;
+    d = `M${fx(ox - R)} ${fx(oy)} a${fx(R)} ${fx(R)} 0 1 0 ${fx(2 * R)} 0 a${fx(R)} ${fx(R)} 0 1 0 ${fx(-2 * R)} 0 Z`;
+  } else {
+    const slant = H * 0.32;
+    const x = -slant + (W + 2 * slant) * p;
+    d = `M-10 -10 L${fx(x + slant)} -10 L${fx(x - slant)} ${H + 10} L-10 ${H + 10} Z`;
+  }
+  const rim = Math.sin(Math.PI * Math.min(1, p * 1.15)); // up, then gone as it lands
+  return (
+    <AbsoluteFill style={{pointerEvents: 'none'}}>
+      <DynamicVideo frameOffset={c} startFrom={c} muted />
+      <AbsoluteFill style={{clipPath: p >= 0.999 ? undefined : `path('${d}')`}}>
+        <MaskBgBody bg={bg} cam={cam} />
+      </AbsoluteFill>
+      {rim > 0.01 && p < 0.999 ? (
+        <svg width={W} height={H} style={{position: 'absolute', inset: 0, filter: `drop-shadow(0 0 18px ${ACCENT})`}}>
+          <path d={d} fill="none" stroke={ACCENT} strokeWidth={7} strokeLinejoin="round" opacity={0.9 * rim} />
+        </svg>
+      ) : null}
+      <DynamicVideo src={matte} frameOffset={c} startFrom={c} transparent muted />
     </AbsoluteFill>
   );
 };

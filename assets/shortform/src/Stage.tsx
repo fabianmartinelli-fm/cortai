@@ -213,7 +213,7 @@ const FloorGrid: React.FC<{horizon: number; color: string; opacity: number}> = (
   );
 };
 
-const PresetBackdrop: React.FC<{preset: BackdropPreset}> = ({preset}) => {
+export const PresetBackdrop: React.FC<{preset: BackdropPreset}> = ({preset}) => {
   const f = useCurrentFrame();
   const {width, height} = useVideoConfig();
   const A = ACCENT;

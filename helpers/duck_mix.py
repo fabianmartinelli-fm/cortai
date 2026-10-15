@@ -29,7 +29,7 @@ No hits -> `anull`, so the recipe stays valid.
 
 Plug-in (references/shortform.md, "Remotion audio + soundtrack" / re-mux recipe):
 
-    DUCK=$(python3 ~/.claude/skills/fm-cut/helpers/duck_mix.py ..)   # from the edit folder
+    DUCK=$(python3 ~/.claude/skills/cortai/helpers/duck_mix.py ..)   # from the edit folder
     ...  [2:a]volume=0.0445,${DUCK},afade=t=in:st=0:d=0.4,afade=t=out:st=$FADE:d=1.5[m];  ...
 
 Put it AFTER `volume=0.0445` (the depth is relative) and BEFORE the fades; the trilha starts

@@ -4,7 +4,7 @@ A logo is a registered mark: it is used EXACTLY as stored. Scale it, place it on
 a neutral plate when contrast demands — never recolor, redraw, crop into another
 shape, stretch or restyle it. Stdlib-only: the preview server imports this too.
 
-Lives in <skill>/library/logos/ (override: $FMCUT_LIBRARY_DIR). The installer
+Lives in <skill>/library/logos/ (override: $CORTAI_LIBRARY_DIR). The installer
 keeps library/ across updates and git ignores it — it is the user's data.
 
     uv run python helpers/brand_library.py find "NVIDIA"        # exit 0 + JSON if found
@@ -33,7 +33,7 @@ import time
 import unicodedata
 from pathlib import Path
 
-LIB = Path(os.environ.get("FMCUT_LIBRARY_DIR", Path(__file__).resolve().parent.parent / "library"))
+LIB = Path(os.environ.get("CORTAI_LIBRARY_DIR", Path(__file__).resolve().parent.parent / "library"))
 LOGOS = LIB / "logos"
 INDEX = LOGOS / "index.json"
 IMAGE_EXT = {".png", ".svg", ".webp", ".jpg", ".jpeg"}
@@ -132,7 +132,7 @@ def remove(slug: str) -> bool:
 
 SEED = LIB / "seed_brands.json"
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"
-UA = {"User-Agent": "fm-cut-brand-seed/1.0 (FM Solutions; https://github.com/fabianmartinelli-fm/fm-cut)"}
+UA = {"User-Agent": "cortai-brand-seed/1.0 (FM Solutions; https://github.com/fabianmartinelli-fm/cortai)"}
 
 
 def has_transparency(png: bytes) -> bool:

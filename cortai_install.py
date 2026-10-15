@@ -1,6 +1,6 @@
-"""One-command installer for the FM Cut skill (FM Solutions' fork of Edvid).
+"""One-command installer for the Cortaí skill (FM Solutions' fork of Edvid).
 
-    uv run https://raw.githubusercontent.com/fabianmartinelli-fm/fm-cut/main/fm_cut_install.py
+    uv run https://raw.githubusercontent.com/fabianmartinelli-fm/cortai/main/cortai_install.py
 
 Based on Edvid's installer (Creator Factory, MIT — github.com/fillrochaa/edvid).
 
@@ -39,8 +39,8 @@ import urllib.request
 from pathlib import Path
 
 
-REPO = "fabianmartinelli-fm/fm-cut"
-SKILL_NAME = "fm-cut"
+REPO = "fabianmartinelli-fm/cortai"
+SKILL_NAME = "cortai"
 
 # Phase 2 needs Remotion domain knowledge, which lives in a SUBDIRECTORY of its
 # own repo — so it cannot be cloned into place and has always been a second
@@ -79,7 +79,7 @@ SKILL_PAYLOAD = (
     "SKILL.md",
     "agents",
     "assets",
-    "fm_cut_install.py",
+    "cortai_install.py",
     "helpers",
     "install.md",
     "pyproject.toml",
@@ -281,7 +281,7 @@ def _clone_is_pristine(repo: Path) -> bool:
         return False
     # The venv and the key file are ours to carry across an install anyway.
     leftovers = [ln for ln in r.stdout.splitlines()
-                 if ln.strip() and not ln[3:].startswith((".venv/", ".env", "edvid.egg-info/", "fm_cut.egg-info/"))]
+                 if ln.strip() and not ln[3:].startswith((".venv/", ".env", "edvid.egg-info/", "cortai.egg-info/"))]
     return not leftovers
 
 
@@ -338,8 +338,8 @@ def hint(tool: str) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(
-        prog="fm-cut-install",
-        description="Instala a skill Editor de Vídeos com IA (/fm-cut) no seu agente (Claude Code, Codex, …).")
+        prog="cortai-install",
+        description="Instala a skill Cortaí (/cortai) no seu agente (Claude Code, Codex, …).")
     ap.add_argument("--ref", default="main", help="branch ou tag (padrão: main)")
     ap.add_argument("--target", default=None,
                     help="pasta de skills específica, em vez de detectar")
@@ -355,7 +355,7 @@ def main() -> None:
                          "primeira vez que você pedir trilha.")
     args = ap.parse_args()
 
-    log("Editor de Vídeos com IA — instalação")
+    log("Cortaí — instalação")
     log()
 
     targets = detect_targets(args.target)
@@ -367,7 +367,7 @@ def main() -> None:
     # depois dela todo destino tem um SKILL.md e a pergunta não existe mais.
     ja_existia = any((d / SKILL_NAME / 'SKILL.md').exists() for _, d in targets)
     with tempfile.TemporaryDirectory() as tmp:
-        src = fetch_repo(REPO, args.ref, Path(tmp), "fm-cut")
+        src = fetch_repo(REPO, args.ref, Path(tmp), "cortai")
         if src is None:
             sys.exit(1)
         # One agent failing must not cost the others. A locked directory under
@@ -463,7 +463,7 @@ def main() -> None:
                 log("    publicada; se tiver alterações suas, ele é guardado ao lado.")
                 log("    Rode de novo com --force:")
                 log("      uv run https://raw.githubusercontent.com/fabianmartinelli-fm/"
-                    "fm-cut/main/fm_cut_install.py --force")
+                    "cortai/main/cortai_install.py --force")
         log("=" * 68)
 
     if failed:
@@ -507,13 +507,13 @@ def main() -> None:
             log("  ! não concluiu — a skill tenta de novo na primeira trilha pedida")
 
     if ja_existia:
-        log("Editor de Vídeos com IA atualizado! Você está na última versão publicada pela FM Solutions.")
+        log("Cortaí atualizado! Você está na última versão publicada pela FM Solutions.")
         log()
         log("Reinicie o agente para ele carregar a nova versão.")
     else:
-        log(f"Tudo pronto! O Editor de Vídeos com IA está instalado e pronto para usar no {onde}.")
+        log(f"Tudo pronto! O Cortaí está instalado e pronto para usar no {onde}.")
         log()
-        log("Reinicie o agente e abra uma nova sessão chamando /fm-cut.")
+        log("Reinicie o agente e abra uma nova sessão chamando /cortai.")
         log()
         # The one operational detail that cannot be dropped: the session has to
         # start in the footage folder. Opened anywhere else the agent has

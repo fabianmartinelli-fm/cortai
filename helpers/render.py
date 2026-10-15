@@ -573,10 +573,14 @@ def concat_segments(segment_paths: list[Path], out_path: Path, edit_dir: Path) -
 #
 # The tail trim is MEASURED, never blind. Cutting a fixed 2 frames off every take
 # would eventually decapitate a word on footage whose take ends tight — so the trim
-# is capped by the silence actually present at the end of that range, keeping 10ms.
+# is capped by the silence actually present at the end of that range, keeping
+# JCUT_MIN_TRAIL of it. Silence is measured at -45 dB, not -35: a soft word ending
+# ("você" decaying through -36 dB) read as silence at -35 and the trim ate it.
 
 JCUT_LEAD_FRAMES = 5
 JCUT_TAIL_TRIM_FRAMES = 2
+JCUT_MIN_TRAIL = 0.15   # seconds of the outgoing take's tail the trim never touches
+TRAIL_SILENCE_DB = -45
 
 
 def jcut_settings(edl: dict, fps: int) -> dict | None:
@@ -649,9 +653,9 @@ def plan_jcut(edl: dict, edit_dir: Path, cfg: dict) -> list[dict]:
         start, end = float(r["start"]), float(r["end"])
 
         tail = 0.0
-        avail = trailing_silence(src, start, end) if i < n - 1 else None
+        avail = trailing_silence(src, start, end, TRAIL_SILENCE_DB) if i < n - 1 else None
         if avail is not None and cfg["tail_trim_frames"]:
-            budget = max(0.0, avail - 0.010)          # keep 10ms of room tone
+            budget = max(0.0, avail - JCUT_MIN_TRAIL)  # never trim into the word's decay
             usable_frames = min(cfg["tail_trim_frames"], int(budget * fps))
             tail = usable_frames / fps
 

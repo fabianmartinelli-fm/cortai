@@ -67,7 +67,7 @@ the Estilo tab at the end of Fase 1; every key maps to something here:
 | `note` | free text — read it, it overrides the defaults above |
 
 An unchecked box is an explicit NO, not a silence. Copy the picks into
-`state.json` as `style`, clear `awaitingStyle`, delete `preview_style.json`.
+`state.json` as `style`, clear `awaitingStyle`, and retain `preview_style.json` as the original brief.
 
 1. **Scaffold (one command, never read the TSX):**
    ```bash
@@ -173,6 +173,16 @@ An unchecked box is an explicit NO, not a silence. Copy the picks into
    `stage[]` has a `3d` item, or the 3D canvas renders empty), then loudnorm →
    `edit/final.mp4` (see Soundtrack).
 
+**Vignette is an overlay here, never part of the Phase-1 grade.** A `vignette`
+baked into the graded `cut.mp4` is cropped away by zoomCuts/zoomAuto: it is right
+on the first shot and fades as the zoom accumulates ("começa certo e vai perdendo").
+When the look needs one, add `"vignette": {"hideDuring": ["uiWorld"]}` to
+`edit-data.json` and bake the PNG at the edit's size with
+`helpers/make_vignette.py remotion/public/vignette.png --size 1080x1920`. It sits
+fixed above the video, below graphics/hook/captions, and fades out over windows
+that bring their own canvas (`hideDuring`: `effects[].type` / `stage[].component`
+names or `{start,end}`). Absent = nothing drawn.
+
 Never edit `src/Main.tsx`. Bespoke graphics go in `src/CustomGraphics.tsx`
 (the ONE editable file — read it only when the video needs a custom graphic).
 
@@ -196,7 +206,7 @@ captions are the only things that paint an accent; the default is `#ff5200`. The
 arrives as a hex — set it on **`hook.accent`** and **`captions.accent`** in
 edit-data.json so headline and caption stay the same colour. `preview_style.json`
 also carries `accentUsed`: when it is `false`, the picked styles have no accent
-and the colour is not a request to find somewhere to put one.
+for those built-in text styles only. It does not prohibit the selected accent on glass cards, charts, custom graphics, or an explicitly requested cinematic revision. Read `references/cinematic.md`; the latest user direction wins.
 
 Hardcoding `#ff5200` anywhere in the template re-breaks this — the preview will
 show the user's colour and the render will show orange, which is worse than not
@@ -457,9 +467,45 @@ user saw on screen.
   with `adelay=<frame/fps*1000>`. The `<Sfx>` in the component only sounds in a
   plain `remotion render`.
 
+### Mask reveal (`transitions[]` → `kind: "mask"`)
+
+Not a flash: the entrance of a new scene background BEHIND the speaker, on a cut
+(`director.md` §6, "Mask reveal"). It lives in the same `transitions[]` array,
+but it ignores `transitionStyle` and the Estilo flash picks — the director
+places it by hand, one at a time. It starts ON the cut (no lead: the new world
+must not show before the picture changes) and it needs `matte.src` and
+`person_box.json`.
+
+```jsonc
+"scenes": [{"start": 41.2667, "end": 45.5, "bg": {"kind": "preset", "preset": "studio"}, "transition": "cut"}],
+"transitions": [{"at": 41.2667, "kind": "mask", "shape": "silhouette", "frames": 14}]
+```
+
+- `shape`: `silhouette` (default — his own outline from person_box, scaled up
+  from the face until it swallows the frame: the new world comes out of him) ·
+  `circle` (a disc from the face) · `diagonal` (a slanted edge sweeping
+  left → right). An accent rim rides the leading edge and dies as it lands; it
+  draws under the matte, never on the face.
+- `frames` 10–16 (default 14), curve `cubic-bezier(0.45,0,0.3,1)`, the
+  silhouette scale grows geometrically (even perceived speed) to the smallest
+  size that covers the top corners — so on a close shot the visible wipe is
+  ~8f and the rest is already open.
+- The new background is `bg` (any `scenes[].bg`) or, by default, the `bg` of the
+  `scenes[]` entry whose `start` equals `at`. **Give that scene
+  `transition: "cut"`**: the reveal IS its entrance, and the scene holds the new
+  world from the frame after. The reveal starts from the scene's `bgCamera.from`
+  so the hand-over does not jump. Without a scene behind it, the room snaps back
+  after the last frame — never ship that.
+- `sfx` is opt-in here (no default click). The sound is a riser that ENDS on
+  the cut, placed in `scenes`/`stage` sfx or the mux; the reveal itself is
+  silent.
+- Limitation: the scene's own matte composite (Stage) has no edge choke, so a
+  bright room edge can show as a thin fringe on the hair over a dark scene. The
+  reveal matches that on purpose (a choke only during the 14f would pop).
+
 ## Style: "Limpa" (`edit: "limpa"`) — no split inserts
 
-The whole frame stays on the speaker. **Leave `splitInserts` out of
+The base shot stays full-frame rather than permanently split. Full-frame motion graphics, sourced screen captures and B-roll cutaways are allowed when the brief calls for them. **Leave `splitInserts` out of
 `edit-data.json` entirely** (an empty array is fine; a populated one is not) and
 skip the split director step. Everything else is unchanged — captions, hook,
 zoom, tracking, soundtrack and behind-the-subject all still apply, and they are
@@ -645,6 +691,339 @@ already encodes — do not re-learn them:
 
 Matte ONLY the windows you need — each file's frame 0 = its window start.
 
+## Efeitos com matte (`effects[]` — frameBreak · orbit · pullBackReveal · vertigo · headlineWall · uiWorld · coverStory · glassType · doodleBoil · paperCut)
+
+Four whole-picture moves (plus the three editorial ones of group 2 and the three style ones of group 3, below) in `src/Effects.tsx`, mounted after `behind[]` and
+under inserts / CustomGraphics / hook / captions. One entry per window in
+`edit-data.json` → `effects[]`, `type` picks the effect. No `effects` key = the
+render is byte-identical to before. WHEN to use each (spoken triggers, length,
+caps) is in `director.md` → "6.1 Matte effects"; this is the schema.
+
+Common fields: `start`/`end` (seconds on the cut, like stage items — the window
+is mounted at `round(start*fps)+1`, the picture's one-frame lag), optional
+`sfx: [{src, at, volume?}]` (same as `stage[].sfx`; `at` absolute seconds, file in
+`public/sfx/`), optional `matte` (a per-window file whose frame 0 = `start`, as
+in `behind[]`; default = `matte.src`, the full-length matte). Optional `bg`
+(frameBreak/pullBackReveal/vertigo): `{kind:"blur"}` (default for the framed
+effects: the room itself, blurred and pulled down) · `{kind:"color", color}` ·
+`{kind:"image", src}` · `{kind:"preset", preset:"studio"|"grid"|"gradient"|"space"}`.
+
+**Matte cost.** frameBreak, orbit and vertigo redraw the speaker from the matte:
+`person_matte.py` must cover the window (the full-length `fg_full.mov` does) and
+`person_box.json` must exist — the head (centre, top, chin, width) is measured
+from it, averaged over the window. pullBackReveal needs no matte. An effect
+window redraws the picture, so no `stage[]` item, `behind[]`, insert or split
+may overlap it; the hook and captions still draw on top (move a top caption out
+of the way with `captions.windows[].gradientY`).
+
+```jsonc
+"effects": [
+  // the speaker in a photo/phone/card; at breakAt the frame tightens under his
+  // brow and he steps 6% toward the lens: head and shoulders stand outside it
+  {"type": "frameBreak", "start": 19.4, "end": 23.6, "frame": "photo", "breakAt": 20.8,
+   "scale": 0.78, "bg": {"kind": "blur"},
+   "sfx": [{"src": "swoosh-soft.mp3", "at": 20.8, "volume": 0.2}]},
+
+  // 2–6 logos/words on a ring at the hairline: behind the head on the back arc,
+  // in front on the front arc, scale/blur/brightness by depth. Each item is
+  // born on a side of the head on its own word (`at`), right/left alternating.
+  // makeRoom (default true) opens the camera to 1.0× for the window.
+  {"type": "orbit", "start": 4.9, "end": 8.6, "speed": 0.2, "size": 150,
+   "items": [{"logo": "brand/chatgpt.png", "at": 5.1},
+             {"logo": "brand/claude-simbolo.png", "at": 5.5},
+             {"text": "Gemini", "at": 5.9}]},
+
+  // punch to fromScale on the first frame, then pull back (24f, expo out) so
+  // the cut lands in a phone / on a 3×3 wall / under a big title; exit "return"
+  // eases back to the plain framing in the last 12f, "cut" leaves it to the cut
+  {"type": "pullBackReveal", "start": 61.1, "end": 64.9, "to": "phone",
+   "title": "Tudo começa no manual", "fromScale": 1.12, "pullFrames": 24, "exit": "return"},
+  {"type": "pullBackReveal", "start": 61.1, "end": 64.9, "to": "wall",
+   "tiles": ["broll/a.jpg", "broll/b.jpg"]},   // 8 tiles; missing ones = other moments of the cut
+  {"type": "pullBackReveal", "start": 19.4, "end": 23.6, "to": "title", "title": "O quadro maior"},
+
+  // dolly zoom: punch the whole shot to 1/amount, then only the ROOM eases
+  // back to 1× while the speaker (matte) holds — he stays, the world shrinks
+  {"type": "vertigo", "start": 42.7, "end": 45.4, "amount": 0.76, "exit": "return",
+   "sfx": [{"src": "riser.mp3", "at": 42.7, "volume": 0.15}]}
+]
+```
+
+Field notes:
+- **frameBreak** `frame`: `photo` (white print border) · `phone` (black bezel +
+  island — the head breaks over the island) · `card` (glass edge). `breakAt`
+  default = 35% into the window; entry 14f expo-out (the picture shrinks into the
+  frame about the face), break = spring (damping 20), exit 12f in-out back to
+  full frame. Below the frame's bottom edge the body is cut at that edge.
+- **orbit** `radius` × head width (default 0.85, capped so no item leaves the
+  frame), `tilt` = ry/rx (default 0.26), `speed` rev/s (default 0.2 ≈ one turn
+  per 5s). Logos sit untouched on a white plate (Brand logos rule below); `text`
+  items are dark pills. The front arc crosses the hairline/forehead, never the
+  eyes or mouth. Exit: last ~10f, items drift out and fade (staggered 2f).
+- **pullBackReveal** `to: "title"` needs `title`; `phone` takes an optional
+  `title` above the phone. Wall tiles are dimmed so the live centre tile (accent
+  outline) reads first.
+- **vertigo** limitation: the original room still contains the speaker, so with
+  the default plate the room may only SHRINK relative to him (`amount` clamped to
+  0.70–0.92) — implemented as a punch-in on the first frame (like a zoom cut)
+  followed by the room easing back, so nothing below 1× is ever drawn (no edge,
+  no ghost). A clean `bg` (image/preset/color) scales 1 → `amount` either way
+  (default 1.3) with the speaker at the normal framing. The matte edge carries a
+  few px of the original room, invisible on the plate (same room), possibly a
+  faint fringe on a contrasting `bg` — check one still.
+
+Verify like stage items: stills across the window (entry, peak, exit) and a
+short mp4 of the window (`npx remotion render Reels out.mp4 --frames=a-b`).
+
+### Grupo 2 — editorial de IA/tech (`headlineWall` · `uiWorld` · `coverStory`)
+
+Three more `type`s in the same `effects[]` array, same common fields (`start`,
+`end`, `sfx`, `matte`) and same mount. They need the full-length matte and
+`person_box.json` like frameBreak. Shared behaviour:
+
+- **makeRoom.** All three open the camera to 1.0× for the window (`makeRoom`,
+  default true, eased 8f like `orbit`). The room round the head is what they
+  are built on.
+- **Captions leave the top band.** The `gradiente` caption treats these windows
+  like the hook: its blocks go to the bottom band (`GradientCaptions` →
+  `TOP_TAKEN`). The other styles already sit at the bottom. Each effect keeps
+  its essential text OUT of that band (≈ y 1280–1520 on a 1080×1920 canvas).
+- **Matte choke.** Where the speaker is composited over a NEW background (the
+  wall, the product canvas), the matte's soft edge carries a few px of the
+  original room, which reads as a light halo on the hair. An SVG
+  `feComponentTransfer` filter chokes the alpha (a < ~0.35 drops out). The
+  cover sits over the real room, so it does not need the choke.
+- **Fonts** come from the template set only (`director.md` 4.2): Libre
+  Baskerville for headlines (press), Playfair Display 900 for the masthead,
+  Inter for labels and body, JetBrains Mono for prompts, code and dates,
+  Poppins for the cover lead.
+
+```jsonc
+"effects": [
+  // a wall of press clippings: 3 tilted columns, larger than the canvas,
+  // drifting at different speeds. The cards cascade in (row by row, ≤ 15f).
+  // On highlightAt the punch headline lands IN FRONT with an accent marker
+  // sweep and the wall dims. Default home of that card = the band ABOVE the
+  // head (bottom edge grazing the hair), clear of the caption band.
+  {"type": "headlineWall", "start": 19.4, "end": 24.9, "mode": "behind",
+   "highlight": 0, "highlightAt": 20.3,
+   "headlines": [
+     {"text": "Empresas adotam IA sem nenhuma regra de uso", "source": "Radar Negócios", "date": "12/09"},
+     {"text": "Novo modelo promete agentes que trabalham sozinhos", "source": "Pulso Tech", "date": "03/10"},
+     {"text": "Funcionários colam dados sigilosos no chat", "source": "Diário Digital", "date": "28/09"},
+     {"text": "Ferramentas de IA dobram em um ano nas PMEs", "source": "Mercado Hoje", "date": "15/08"},
+     {"text": "Sem padrão, cada equipe usa a IA de um jeito", "source": "Gestão & Co", "date": "21/09"}],
+   "sfx": [{"src": "swoosh-soft.mp3", "at": 19.4, "volume": 0.15},
+           {"src": "impact.mp3", "at": 20.3, "volume": 0.12}]},
+  // "full": hard cut to the wall alone (highlight centred), then at returnAt the
+  // speaker cuts back in front of it and the highlight eases to its home
+  {"type": "headlineWall", "start": 19.4, "end": 24.9, "mode": "full", "returnAt": 22.3,
+   "highlight": 0, "highlightAt": 20.3, "headlines": [ /* … */ ]},
+
+  // the speaker steps back (speakerScale, about the bottom centre) into a dark
+  // product canvas; panels float at two depths with parallax and a slow
+  // camera drift. back = under the matte, front = over him. Each panel plays
+  // its own micro-motion: prompt types, code runs line by line, the AI answer
+  // streams by word after a typing indicator.
+  {"type": "uiWorld", "start": 40.0, "end": 45.45, "speakerScale": 0.84,
+   "panels": [
+     {"kind": "code", "title": "manual-ia.md", "depth": "back", "side": "left", "at": 40.1,
+      "lines": ["› carregar manual", "✓ 12 regras ativas", "✓ aprovação humana"]},
+     {"kind": "card", "title": "Manual de operação", "depth": "back", "side": "right", "at": 40.6,
+      "lines": ["Só dados aprovados", "Recomendar, não decidir"]},
+     {"kind": "prompt", "text": "Posso enviar o contrato do cliente?", "depth": "front",
+      "side": "center", "at": 41.2, "until": 42.8},
+     {"kind": "chat", "from": "ai", "text": "Não. Dado confidencial precisa de aprovação humana.",
+      "depth": "front", "side": "center", "at": 42.9}],
+   "sfx": [{"src": "whoosh.mp3", "at": 40.0, "volume": 0.12}]},
+
+  // a magazine cover over the live speaker. Masthead = one word fitted to the
+  // width, BEHIND the head (the head top crosses the letters ~60% down). At
+  // start 0 the window starts ON frame 0 and the masthead, issue line and lead
+  // line are already up: the first frame is the cover.
+  {"type": "coverStory", "start": 0, "end": 3.6, "masthead": "Manual",
+   "kicker": "Edição especial", "date": "Out 2026 · Nº 07",
+   "lines": ["ChatGPT sem padrão não é operação", "O manual que a sua IA precisa ter",
+             "Grátis: o prompt que monta o seu"],
+   "barcode": true}
+]
+```
+
+Field notes:
+- **headlineWall** `headlines` 4–9 (`text`, `source`, optional `logo` = a
+  library file shown untouched at 34px beside the outlet, optional `date`).
+  The wall cycles them across 3×7 slots, so 5+ reads as "everyone is talking"
+  without the repeats showing. Every third card is the dark variant. `mode`:
+  `behind` (default: the wall fades up behind him in 10f) · `full` (hard cut
+  to the wall; `returnAt` default 55%). `highlight` = index; `highlightAt`
+  default 40%; `highlightY` (0–1) overrides the above-the-head home. Wall
+  drift: columns at 14/19/24 px/s, the middle one against the others, + a
+  1.0→1.06 push. Exit: last 10–12f, the highlight drops out and the wall fades
+  back to the room (`exit: "cut"` = it ends with the window).
+  **Real headlines only, with the real outlet and date.** A clipping that
+  looks like press but was invented is a fabricated quote. If the video cites
+  news, the director takes the actual headlines (the transcript's or the
+  user's links). The fictional outlets above are schema examples.
+- **uiWorld** `panels` 2–6. `kind`: `chat` (`from: "user"` = right-hand pill,
+  `"ai"` = answer card with avatar and `title`, default "Assistente") ·
+  `prompt` (types at 1.4 chars/f, the send button fills with the accent when
+  done; `placeholder`) · `card` (`title` eyebrow + `lines` checklist, ticks on
+  4f stagger) · `code` (`title` = filename, `lines` typed at 2.2 chars/f, 9f
+  apart; a line starting with `›`/`$` is a command (accent glyph), `✓` = ok
+  green) · `status` (a live pill). `depth` `back` (default) | `front`; `side`
+  `left`/`right`/`center` (default: back alternating, front centred); `y` 0–1
+  centre; `at`; `until` hands a slot over (the front layer has ONE default
+  slot, see Layout below, so a prompt gives way to its answer). Default back slots
+  stack from y 0.105 in steps of 0.135: the band above the head after the step
+  back.
+  **Layout (readability pass).** Panel copy is set at phone sizes
+  (`director.md` 4.1): code lines and prompts JetBrains Mono 40px, card lines
+  Inter 600 42px, chat/answer Inter 500 44px, status 40px, eyebrows/names 32px,
+  filenames 28px; widths chat 820 · prompt 860 · code 720 · card 620. The ONE
+  front slot sits in the band ABOVE the head, centred, its bottom edge resting
+  on the hair (head top after the step back, measured from person_box) — never
+  over the chin, never in the caption band (y ≈ 1280–1520). While a front panel
+  is up, the back layer recedes (scale 0.95, blur 5px, brightness 0.5): the one
+  thing to read is the front one, so give the back panels ≥ 1s on their own
+  before the prompt lands. An explicit front `y` still wins; keep it out of the
+  face and the caption band. `speakerScale` 0.7–1 (default 0.84): scaled down, the source frame's
+  side edges cross the shoulders. They are feathered into the dark canvas
+  with a mask, which reads as a key-lit figure. Order of motion: the world
+  comes up over the unscaled room (6f) THEN he steps back (12f, expo-out). On
+  exit he steps forward first, then the world fades (7f). Scaling while the
+  room still shows would ghost. `bg` replaces the default canvas with any
+  `FxBg`.
+- **coverStory** `masthead` ONE word ≤ 8 letters (fitted with `fitText` once
+  Playfair has loaded; max 420px). `color` default = accent. `lines` ≤ 3:
+  `[0]` = lead (Poppins 900, 56px), the rest Inter 600 40px, with accent
+  rules. They form a column on the left (`linesTop` default = 70px under the
+  masthead, `linesWidth` default 370 = the strip left of the face), between
+  the masthead and the caption band. `kicker` / `date` = the issue line above
+  the masthead (Inter 700 26px, tracked). `barcode` true or 13 digits (right,
+  decorative). Static paper grain (SVG turbulence, overlay 10%) + soft
+  top/left scrims. Not at start 0: masthead scales 1.03→1 and lines stagger
+  in (12f expo-out, 4f apart). Exit 10f in-out. When the cover IS the hook,
+  set `hook.enabled: false` (the cover replaces the hook card; the hook copy
+  becomes the lead line).
+
+Verified on the 01-10-2026 project (close shot, beige room): `cortai-effects/grupo2/`
+(uiWorld re-verified after the readability pass: `cortai-effects/grupo3/uiWorld-readable.mp4`).
+
+### Grupo 3 — estilo (`glassType` · `doodleBoil` · `paperCut`)
+
+Three STYLE effects in the same `effects[]` array, same common fields
+(`start`, `end`, `sfx`, `matte`) and mount. They change how a beat LOOKS, not
+what it shows. `director.md` §6.1 says which one is an accent and which one can
+carry a whole video.
+
+- **Captions leave the top band** in all three windows (`GradientCaptions` →
+  `TOP_TAKEN`), like group 2: the glass word, the stickers and the doodles
+  round the head own it. An explicit `captions.windows[].gradientY` still wins,
+  so keep those windows free of one.
+- **makeRoom** (camera to 1.0×, 8f): `glassType` and `paperCut` (default true).
+  `doodleBoil` keeps the camera: marks are drawn where the head IS.
+- **Matte:** `glassType` behind and `paperCut` need the full-length matte +
+  `person_box.json`. `doodleBoil` needs only person_box (anchors). A glassType
+  in front needs no matte.
+- **Hand-drawn font:** the doodle word uses Caveat 700 (`@remotion/google-fonts/
+  Caveat`) — the one font outside the template set, and only for that.
+
+```jsonc
+"effects": [
+  // ONE word in frosted glass. Inside the letters: the live picture magnified
+  // 1.35× about a point under the word (the hair and shelf bend into the
+  // glass), blurred 6px; frost tint, a window reflection band, specular glints
+  // on the rim, dark lower / bright upper inner lips, a hairline edge and ONE
+  // light sweep as it lands. Fitted to the width (≤ 280px), Poppins 900.
+  {"type": "glassType", "start": 22.95, "end": 24.8, "text": "manual",
+   "depth": "behind", "backing": "soft",
+   "sfx": [{"src": "swoosh-soft.mp3", "at": 22.95, "volume": 0.14}]},
+
+  // hand-drawn marks, drawn on then boiling on twos (a 3-drawing cycle)
+  {"type": "doodleBoil", "start": 19.4, "end": 24.8,
+   "marks": [
+     {"kind": "circle", "at": 19.55, "until": 21.3},          // round the face
+     {"kind": "arrow", "at": 21.4, "until": 22.8},            // at the head, from the side
+     {"kind": "word", "text": "o segredo", "at": 22.9},       // above the head
+     {"kind": "star", "at": 23.4}],
+   "sfx": [{"src": "caption-scratch.mp3", "at": 19.55, "volume": 0.12}]},
+
+  // collage: kraft paper, a torn accent band behind the head, the speaker cut
+  // out with a white paper margin; stickers land in stop-motion on their words
+  {"type": "paperCut", "start": 61.1, "end": 67.0, "paper": "kraft",
+   "stickers": [{"text": "Usar IA", "at": 62.2},
+                {"text": "Mais resultado", "at": 63.7},
+                {"text": "Com controle", "at": 65.8}],
+   "sfx": [{"src": "ui-pop.mp3", "at": 62.2, "volume": 0.16},
+           {"src": "ui-pop.mp3", "at": 63.7, "volume": 0.16},
+           {"src": "ui-pop.mp3", "at": 65.8, "volume": 0.16}]}
+]
+```
+
+Field notes:
+- **glassType** `text` ONE word (two short ones at most), ≤ 12 letters, spelled
+  as spoken. `depth`: `behind` (default — the hairline crosses the lower half of
+  the letters, the matte on top, choked) · `front` (the same band, the glass
+  OVER the hair: it refracts it; no matte needed). Both defaults live in the
+  band at the hairline: on a close shot there is no chest band clear of the
+  face and the captions. `y` (0–1, the letters' centre) overrides it; for a
+  chest position the descenders reach 0.58em below the centre — keep them above
+  y ≈ 1200. `size` cap (default 280). `tint` colours the frost (default
+  neutral; the accent for coloured glass). `frost` blur px (default 6 — sharper
+  = more literal refraction, softer = more frosted). `backing: "soft"` (default)
+  = a soft dark pool under the word so it holds on a bright wall; `none` on a
+  dark room. Entry 14f expo-out: it de-fogs (blur +26 → frost), rises 22px,
+  1.035 → 1; the sweep runs f 5–27 in-out. Exit 8f, ease-in, rising 14px. At
+  start 0 it is already up (frame 0 = cover).
+- **doodleBoil** `marks` 1–4, drawn in array order on top of everything but
+  hook and captions. `kind`: `circle` (an overshooting loop round the face) ·
+  `arrow` (curved shaft + two-stroke head; `x/y`/anchor = the TIP, `dir` = the
+  direction it travels, `bend`) · `underline` (with an end flick) · `star` ·
+  `bracket` (a `}` opening toward the head; `side`) · `word` (Caveat 700,
+  `w` = font px, default 128). `anchor` (from person_box, averaged over the
+  mark's life): `face` · `aboveHead` · `leftOfHead` · `rightOfHead` · `chin` ·
+  `chest`; defaults per kind (circle → face, arrow/bracket → rightOfHead,
+  underline → chin, star/word → aboveHead, a lone star shifted off the side of
+  the head). `x`/`y` (0–1) override, `dx`/`dy` nudge, `w`/`h`/`rotate`.
+  An arrow's tail is kept on the canvas: from a side it comes in diagonally from
+  above, steeper until it fits, then shorter (≥ 150px), then the tip slides in.
+  Positions are clamped to x 70…1010, y ≥ 200 (the platform's top UI).
+  Timing: the draw runs on the boil clock (default `boil: 2` = on twos;
+  circle 12f, arrow 11f, underline 8f, star 13f, bracket 10f, word 14f,
+  `bezier(0.25,0.6,0.3,1)`), the boil re-draws every `boil` frames from a cycle
+  of 3 drawings (points jittered ±0.22×stroke, ink edge re-roughened by an SVG
+  displacement re-seeded per drawing). Erase: 6f, the line retracts from its
+  start (the word wipes off left → right). `color` per mark or per effect
+  (default accent), `stroke` (default 11px). Stepped timing is intentional:
+  never smooth it.
+- **paperCut** `paper`: `kraft` (default) · `cream` · `color` (+ `color`,
+  default accent). Fixed fibre/mottle/grain texture and a top light. `strips`:
+  torn bands BEHIND him (`y` centre 0–1, `h` default 0.17, `angle` default −4,
+  `color`; default one accent band at head height, a white one on colour paper;
+  `false` = none) — torn edges with the white paper core showing, a warm drop
+  shadow, a paper tooth over them. The speaker: matte → choke → dilated by
+  `border` px (default 14) in paper white, roughened like a scissor cut,
+  12px warm shadow; scaled to `speakerScale` (default 0.86, about the bottom
+  centre) and tilted `tilt` (default −1.2°). Scaled down, the source frame's
+  side edges cross the shoulders: there the white margin runs straight, like a
+  cut photo — intended. `stickers` 0–4: `text` (≤ 18 chars, Poppins 900 60px)
+  or `logo` (library file, 110px, untouched), white scissor-cut labels with
+  masking tape on every other one (`tape`), default positions zig-zag down the
+  band above the head (`x`/`y` override), rotation ±2.5–5°.
+  **Stop-motion:** everything in the window moves on a 12fps clock — springs
+  sampled on the step (speaker in over ~4 steps, the strip slides in, each
+  sticker drops from 1.22× and +14° to its place), and every step nudges each
+  piece a hair (± 0.45° / ± 1.5px, the speaker ± 0.18° / ± 1px). The voice and
+  the face play at 30fps. A sticker is picked up (1.06×, bigger shadow) one
+  step before it leaves. Exit `return` (default): stickers leave 10f before the
+  end, the speaker steps back to full frame over the last 10f, then the room
+  cuts back; `cut` leaves it to the cut.
+
+Verified on the 01-10-2026 project (close shot, beige room):
+`cortai-effects/grupo3/` (one mp4 per effect, contact sheets in `stills/`, the
+edit-data of each test in `edit-data/`). Default-off checked: with no
+`effects` / no `kind: "mask"` the frames are byte-identical to HEAD.
+
 ## Illustrative images
 
 Pexels for generic concepts (key: `PEXELS_API_KEY`). For brands/people/specific
@@ -705,7 +1084,7 @@ The soundtrack is generated **locally and for free** with **ACE-Step 1.5**
 weights, so the output can be used commercially. It needs no account, no key
 and no credits, and runs on Apple Silicon (MLX), NVIDIA, AMD and Intel.
 `helpers/music_local.py` drives it. The engine lives outside the skill in its
-own uv environment (`$FMCUT_MUSIC_DIR`, default `~/.cache/fm-cut/ACE-Step-1.5`),
+own uv environment (`$CORTAI_MUSIC_DIR`, default `~/.cache/cortai/ACE-Step-1.5`),
 because its torch pin differs from WhisperX's.
 
 ### Soundtrack is part of the Fase-2 delivery (when `musicAI` is picked)
@@ -765,20 +1144,29 @@ unnoticeable at the start and obvious by the end. Its audio track also comes out
 ~0.7s longer than its video. So never re-encode Remotion's audio; re-mux the
 approved master instead and mix the soundtrack here:
 
-**Remotion's picture is FULL-RANGE and mis-tagged — never `-c:v copy` it.** Its
-output is `yuvj420p`, `color_range=pc`, `color_primaries=bt470bg` (PAL!), transfer
-unknown. Measured: luma 0–255 where `cut.mp4` sits at 16–235. Copying the stream
-carries all of that into the delivery, so a compliant player shifts the hue off the
-PAL primaries and a player that ignores the range tag crushes the blacks — the
-Phase-1 grade the user approved drifts at the very last step. Convert the range and
-stamp the tags. `setparams` is what makes them stick: the bare `-color_primaries` /
-`-color_trc` output flags silently leave both `unknown` here.
+**Remotion's picture is BT.601 full-range and mis-tagged — never `-c:v copy` it, and
+fix it at the SOURCE of the render too.** With Remotion's default JPEG frames and
+default colour space the output is `yuvj420p`, `color_range=pc`,
+`color_primaries=bt470bg` (PAL!), i.e. **BT.601 matrix, full range**. Copying the
+stream ships all of that, and the obvious mux repair is worse than it looks:
+`scale=in_range=full:out_range=limited` fixes only the RANGE, then bt709 tags are
+stamped on data that is still BT.601 — measured on a real delivery: V +0.3,
+saturation +0.2, the picture warmer and brighter than the cut the user approved —
+the error lives in the matrix, which a range conversion cannot touch.
+The template's `remotion.config.ts` therefore renders `Config.setVideoImageFormat('png')`
++ `Config.setColorSpace('bt709')`; an edit created from an older template must add
+those two lines before rendering. With them the frames are already BT.709, so the
+mux needs no range or matrix conversion at all — only the tags, and `setparams` is
+what makes them stick: the bare `-color_primaries` / `-color_trc` output flags
+silently leave both `unknown` here. `lutyuv=y=val+1` compensates the ~1.3 Y that the
+Chrome-render → x264 round trip measurably loses (without it the final sits ~1 Y
+under `cut.mp4` on a no-overlay frame).
 
 ```bash
 VD=$(ffprobe -v error -select_streams v:0 -show_entries stream=duration -of default=nw=1:nk=1 out/render.mp4)
 FADE=$(python3 -c "print(f'{$VD-1.5:.3f}')")
 ffmpeg -y -i out/render.mp4 -i ../cut.mp4 -i public/trilha.mp3 \
-  -filter_complex "[0:v]scale=in_range=full:out_range=limited,format=yuv420p,\
+  -filter_complex "[0:v]lutyuv=y=val+1,format=yuv420p,\
 setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vid];\
                    [1:a]adelay=33:all=1[v];\
                    [2:a]volume=0.0445,afade=t=in:st=0:d=0.4,afade=t=out:st=$FADE:d=1.5[m];\
@@ -796,6 +1184,21 @@ ffprobe -v error -select_streams v:0 \
   -show_entries stream=color_space,color_primaries,color_transfer,color_range \
   -of default=nw=1 ../final.mp4
 ```
+
+**And verify the PICTURE, not just the tags** — tags can read perfectly on BT.601
+data. On a frame with no overlay (before the hook ends / a graphic arrives; the
+head of the video is usually clean), the final must match the approved cut within
+~1 Y and ~0.3 chroma:
+```bash
+T=2.0   # a no-overlay moment
+for f in ../cut.mp4 ../final.mp4; do
+  ffmpeg -v error -ss $T -i "$f" -frames:v 1 -vf "signalstats,metadata=print:file=-" -f null - \
+    | grep -E "lavfi.signalstats.(YAVG|UAVG|VAVG)" | head -3
+done
+```
+Compare YAVG / UAVG / VAVG of the two: a gap above ~1 on Y or ~0.3 on U/V means a
+second colour interpretation is still alive (old `remotion.config.ts`, a range-only
+`scale`, a `-c:v copy`). Fix the cause, do not nudge the numbers.
 
 **Keeping Remotion's audio is sometimes the right call — measure, don't assume.**
 The re-mux above exists because Remotion's audio drifts, and on a 95s edit it does
@@ -902,7 +1305,11 @@ entries exist here.
 
 ---
 
-## Preset: Vidro claro (`preset: "vidro-claro"`)
+## Preset: Vidro claro clássico (`preset: "vidro-claro"`)
+
+The separate `vidro-claro-cinematico` preset uses `references/cinematic.md`.
+Do not apply the classic voice-only/card-only rules to that preset or an explicit
+cinematic revision. User changes to music/SFX/colour override classic defaults.
 
 The @thaismartan reference (`videos/referencias/thaismartan-voz-ia/analise.md`):
 a single-camera talking head where ALL the rhythm comes from light interface
@@ -956,9 +1363,9 @@ Director rules (the edit is the cards — get these right and the rest follows):
 - **Punch-in only where the block changes** (`beatCuts` = the cuts where the EDL
   `beat` changes; alternate `zooms` open/close: `[1.0, 1.22]`). No push-in, no
   tracking, no flash.
-- **Palette is light + ONE blue** (iOS `#007AFF`, the cards' default `accent`):
-  white glass, black type, grey eyebrow/sub. No emoji, no gradient, no brand
-  colour on the cards, no second accent. The FM accent pick does not paint them.
+- **Palette is light + the selected accent**: white glass, dark type, restrained
+  grey secondary text. Pass `preview_style.accent` into cards and custom graphics.
+  Do not hardcode iOS blue when the user chose another colour.
 - **Audio = voice only**: no music, `sfx: false`. Loudnorm still runs.
 - Light cards are FRONT items in the chest band (`glassLight` centres at 74%
   height, 896px wide, `y` / `width` override). They never open the camera
@@ -1008,7 +1415,7 @@ skill prompt is resent every turn.
 
 ## Helpers de Fase 2
 
-- **`captions_for_remotion.py`** (karaoke JSON) · **`face_track.py`** (eye-track JSON) · **`person_matte.py`** (RVM alpha matte; `uv sync --extra matting`) · **`pexels_search.py`** · **`wikimedia_images.py`** (no key, brands/people first choice) · **`google_images.py`** (fallback, mind rights) · **`captions_srt.py`** (longform .srt) · **`chapters.py`** (YouTube chapters) · **`music_local.py`** (free local AI soundtrack with ACE-Step 1.5: `--check`, `--setup`, or `"<vibe>" -o trilha.mp3 --duration N`. Pass a MUSICAL vibe (genre + instruments + tempo + mood); it is auto-framed as an instrumental under a voice).
+- **`make_vignette.py`** (fixed vignette overlay PNG at the edit's size) · **`captions_for_remotion.py`** (karaoke JSON) · **`face_track.py`** (eye-track JSON) · **`person_matte.py`** (RVM alpha matte; `uv sync --extra matting`) · **`pexels_search.py`** · **`wikimedia_images.py`** (no key, brands/people first choice) · **`google_images.py`** (fallback, mind rights) · **`captions_srt.py`** (longform .srt) · **`chapters.py`** (YouTube chapters) · **`music_local.py`** (free local AI soundtrack with ACE-Step 1.5: `--check`, `--setup`, or `"<vibe>" -o trilha.mp3 --duration N`. Pass a MUSICAL vibe (genre + instruments + tempo + mood); it is auto-framed as an instrumental under a voice).
 
 ---
 
@@ -1030,3 +1437,11 @@ a chave de volta** na conversa nem em saída de ferramenta.
 
 A instalação não menciona nenhuma delas de propósito: a skill não precisa de
 chave para funcionar, e listar chaves no primeiro contato faz parecer que precisa.
+
+
+## Cinematic direction
+
+`preset: "vidro-claro-cinematico"` or a cinematic revision request → read
+`references/cinematic.md`. Keep the data-driven Remotion composition and use
+CustomGraphics for bespoke explanations. Never reinterpret this as the same
+talking-head edit with more decorative cards.

@@ -1,15 +1,15 @@
 ---
-name: fm-cut
-description: Editor de Vídeos com IA (skill fm-cut) — FM Solutions' conversation-driven video editor (a fork of Edvid). Conversation-driven video editing for short-form vertical (Reels, TikTok, Shorts) and longform horizontal video. Use when asked to cut, grade, caption, add graphics, create a soundtrack, transcribe, or prepare video edits — and to START a video from a topic, before recording: `/fm-cut roteiro [tema]`, "cria um roteiro", "roteiro pra gravar", "tema pra gravar" run the optional Phase 0 (research a trending theme, write the Reel script, plain text for the phone teleprompter). Run Phase 1 (audio-led clean cut and grade), obtain approval, then build Phase 2 Remotion visuals and audio, and finish with the Phase 3 publication caption.
+name: cortai
+description: Cortaí, Editor de Vídeos com IA — FM Solutions' conversation-driven video editor (a fork of Edvid). Conversation-driven video editing for short-form vertical (Reels, TikTok, Shorts) and longform horizontal video. Use when asked to cut, grade, caption, add graphics, create a soundtrack, transcribe, or prepare video edits — and to START a video from a topic, before recording: `/cortai roteiro [tema]`, "cria um roteiro", "roteiro pra gravar", "tema pra gravar" run the optional Phase 0 (research a trending theme, write the Reel script, plain text for the phone teleprompter). Run Phase 1 (audio-led clean cut and grade), obtain approval, then build Phase 2 Remotion visuals and audio, and finish with the Phase 3 publication caption.
 ---
 
-# Editor de Vídeos com IA (`/fm-cut`)
+# Cortaí — Editor de Vídeos com IA (`/cortai`)
 
 > Editor de vídeo da **FM Solutions**, baseado no [Edvid](https://github.com/fillrochaa/edvid)
 > (Creator Factory, licença MIT). O método, a estrutura e os helpers vêm do Edvid; as
 > adaptações — Fase 3 (legenda da postagem), identidade visual FM no preview e ajustes do
 > fluxo, trilha com IA local e gratuita (ACE-Step 1.5) no lugar do Treblo — são da
-> FM Solutions. Instalador: `fm_cut_install.py`. As chaves `edvid.*` do navegador
+> FM Solutions. Instalador: `cortai_install.py`. As chaves `edvid.*` do navegador
 > ficam como no original, para não perder preferências de quem já usava.
 
 ## Principle
@@ -22,13 +22,27 @@ description: Editor de Vídeos com IA (skill fm-cut) — FM Solutions' conversat
 6. **Artistic freedom is the default.** Specific values here are worked examples, not mandates. Only the Hard Rules are mandatory.
 7. **Spend tokens where taste lives.** Machine data is for programs, not for reading; verification is numeric before it is visual. Your attention is the scarce resource — put it on the edit, not on parsing JSON. (Hard Rules 12 and 13 say what this forbids.)
 
+## Quality contract — cinematic revisions and selected colour
+
+For an explicitly cinematic/motion-graphics brief, read `references/cinematic.md`
+before authoring. A preset is a starting palette and interaction contract, not a
+ceiling on direction. A clean edit may use full-frame explanatory cutaways.
+Explicit chat corrections override a saved preset and stale `accentUsed:false`.
+Preserve the original style file; record overrides in `state.json.style` and the
+edit data. Do not silently discard a selected accent on light glass graphics.
+
+An explicit request to redo the edit with concrete direction authorizes that
+revision; write the revised scene plan and continue without another generic gate.
+Check three things independently: editorial meaning, visual legibility/motion,
+and encoded audio/video correctness. Passing numeric checks alone is not delivery.
+
 ## Hard Rules (production correctness — non-negotiable)
 
 1. **The phase gate is real.** No Phase-2 work before the cut is approved.
 2. **Per-segment extract → lossless `-c copy` concat**, never a single-pass filtergraph. (Under the default J-cut the picture and the sound of a take are extracted as separate ranges and the audio tracks are summed — that is the one sanctioned mix, and the video path is still per-segment + lossless concat.)
 3. **30ms audio fades at every segment boundary** (encoded in render.py).
 4. **Never cut inside a word** — snap to word boundaries from the transcript.
-5. **Pad every cut edge** (30–200ms window; trail slightly longer than lead). Cut on silence whenever possible.
+5. **Pad every cut edge.** Lead 30–100ms. **Trail ≥ 250ms after the last word ends** (see "A quiet tail is speech too"), up to ~500ms at a beat change where a breath reads as intention. Cut on silence whenever possible.
 6. **Cache transcripts per source.** Never re-transcribe unless the source changed.
 7. **Color grade per-segment during extraction**, never post-concat.
 8. **Strategy confirmation before execution.**
@@ -81,7 +95,7 @@ First-time install lives in `install.md`. On cold start just verify:
 - The `remotion-best-practices` skill for Phase-2 domain knowledge (install from https://github.com/remotion-dev/skills if missing).
 - Phase 2 can use optional API keys (illustrative images, AI soundtrack). They are listed in the track reference, asked for lazily when the feature is first used, and never at install time. The AI soundtrack needs NO key: it runs locally and for free with ACE-Step 1.5 (`helpers/music_local.py`, MIT). When `musicAI` is ticked on the Estilo tab, start its one-time setup at the gate if needed, and ship the soundtrack inside the Fase-2 `final.mp4`. **Nothing in Phase 1 needs a key.**
 
-Helpers live in `helpers/`, resolved relative to this SKILL.md (usually `~/.claude/skills/fm-cut/` or `~/.codex/skills/fm-cut/`, or a symlink/junction pointing there). Run them as `uv run python helpers/<name>.py` — a bare `python` misses the `.venv` that `uv sync` builds.
+Helpers live in `helpers/`, resolved relative to this SKILL.md (usually `~/.claude/skills/cortai/` or `~/.codex/skills/cortai/`, or a symlink/junction pointing there). Run them as `uv run python helpers/<name>.py` — a bare `python` misses the `.venv` that `uv sync` builds.
 
 ## Helpers
 
@@ -93,6 +107,7 @@ Phase 1:
 - **`speech_regions.py <video>`** — acoustic speech intervals via silencedetect. The source of truth for cut EDGES (Whisper times drift/stretch). Answers *where* speech is — never *how loud* it is.
 - **`voice_levels.py <video> [--edit-dir <dir>] [--edl edl.json] [--drop-db 5]`** — the source of truth for speech LEVEL. Flags every phrase, run and EDL range ≥5 dB under the speaker's own median and sizes a `gain_db`. It catches what nothing else does: a whispered aside where the transcript is perfect, `speech_regions` says "speech" and `verify_cut` finds no fault — and the viewer still cannot hear it. **Run it before writing the EDL.**
 - **`detect_color.py <video> [--json]`** — resolves NORMAL vs LOG from the file instead of asking — metadata first, image statistics when the metadata is silent (common: a transcode drops the tags). Returns profile, **confidence**, evidence and the `grade` to apply. Only `confidence: low` should send you back to the user; the identification detail is in `references/log-grade.md`.
+- **`stabilize_light.py <source> --edit-dir <edit> [--check|--apply] [--left x,y,w,h --right x,y,w,h]`** — kills phone auto-exposure / auto-white-balance hunting on the SOURCE, before the EDL. `--check` (default) auto-picks static wall anchors, reports drift (Y/U/V std, max excursion) and a verdict `stable` / `drifting`, and draws the boxes in `verify/stabilize_anchors.jpg`; `--apply` writes `<edit>/stable/<name>.mp4` (x264 crf 12, bt709/tv, audio copied) and re-measures an untouched control patch before/after. Point the EDL `sources` at the stable file; `render.py` still grades per segment.
 - **`render.py <edl.json> -o cut.mp4 --no-subtitles [--voice-master] [--keep-resolution] [--jobs N] [--no-jcut] [--jcut-lead N] [--jcut-tail-trim N]`** — per-segment extract (grade + fades, **parallel**) → **J-cut overlap assembly (default)** or lossless concat → optional voice master → loudnorm. Writes `jcut_timeline` into the EDL: the real output positions, which is what everything downstream must index off. Short-form fps is automatic: **30fps for 30fps+ sources, else 24** (longform keeps source fps via `--keep-resolution`). Set `edit-data.json` `fps` to match the resulting `cut.mp4`.
 - **`verify_cut.py <edl.json> <cut.mp4> [--min-silence 1.2]`** — numeric self-eval: duration, per-junction pop/clipped-word probes, dead air, black frames, clipping, **and range level balance** (each range's RMS vs the median range; `LOW-LEVEL` under −4 dB). ~350 tokens of text instead of N images. The range-balance line is the convergence test for a `gain_db` fix.
 - **`grade.py <in> -o <out>`** — grade presets/raw filters. **`--candidates "a=<filter>;b=<preset>;original=" --frame <t> -o cmp.png`** renders N looks on the SAME frame into one labeled montage.
@@ -163,6 +178,8 @@ on the pointer. Shortcuts live behind the **?** button at the bottom right.
 `helpers/timer.py <edit> start|pause|resume|stop`). The server starts it on
 "Processar vídeos" and resumes it when the user saves a style pick or
 adjustments. **You** drive the rest, because only you know when the work waits:
+- `start` when the footage arrives in chat (chat-first entry — no button was
+  pressed, so nothing else starts it).
 - `pause` when you hand the cut over for approval (and at any question that
   blocks the work).
 - `resume` when the user answers in chat (approval, a reply to your question).
@@ -272,18 +289,29 @@ Then delete `preview_edits.json` and update `state.json`.
 
 # PHASE 0 — Roteiro (optional, before recording)
 
-When the user starts from a topic instead of footage (`/fm-cut roteiro [tema]`,
+When the user starts from a topic instead of footage (`/cortai roteiro [tema]`,
 "cria um roteiro", "tema pra gravar"), **read `references/roteiro.md`**. It
 researches a trending theme (3 options when none is given), writes the Reel
 with the `fabian-content` skill's voice and rules, and saves
 `<edit>/roteiro.md` in a new project: **Texto para gravar** (plain spoken text
 for the phone teleprompter), Texto na tela, Mapa de edição and Legenda do post.
-No teleprompter.html. The user records and imports in the preview; Phase 1
-starts as usual from "Processar vídeos".
+No teleprompter.html. The user records and sends the takes in chat (or imports
+in the preview); Phase 1 starts from there.
 
 # PHASE 1 — Clean cut + color grade
 
 Goal: best take of every beat, cut on silence, graded image, clean `cut.mp4` for approval. No text, no graphics.
+
+**Chat-first is the default entry.** `/cortai` + the footage in the same message
+(file paths, a folder, dragged files, or a link) IS the go: launch the preview,
+then run steps 1–8 straight through and stop only at the `cut.mp4` approval.
+Do not wait for "Processar vídeos", do not ask the format, do not ask for a
+strategy OK. Every video the user sent is a take; their order in the message is
+the story order. Format: `source` (a vertical source stays 9:16) unless the user
+named one. A folder means every video inside it, sorted by name. The preview's
+Mídia card shows what was sent and stays for review — reorder, swap a take,
+import one that was missing — whose save re-runs the cut. When the user starts
+without footage, launch the preview and ask for the videos in one line.
 
 0. **The brief from the preview.** Read `<edit>/project_setup.json` if it exists.
    `aspect` is the output format the user picked in the **Formato** card, and
@@ -296,7 +324,7 @@ Goal: best take of every beat, cut on silence, graded image, clean `cut.mp4` for
    than `source` goes into the EDL as `"aspect"` (see below).
 1. **Inventory.** URL source? `ingest_url.py` first (`--section` when only a range of a longform video matters). `ffprobe` every source. `transcribe_batch.py` (or `transcribe.py`) → `pack_transcripts.py` → read `takes_packed.md`. Note dimensions/orientation and whether it looks flat/LOG. Material you can't picture from the transcript → `watch_video.py` for a one-Read visual survey. **`<edit>/roteiro.md` exists (Phase 0)?** Its "Texto para gravar" is the intended script: map every take to its paragraphs and list paragraphs missing from all takes or recorded more than once — that list goes into the strategy (step 5).
 2. **Pre-scan** `takes_packed.md` for verbal slips, mis-speaks, and dead-air-stretched words (Whisper stretches a word's end across silence — verify long "phrases" against `speech_regions.py`/waveform before trusting them). **Then run `voice_levels.py` on every source** — the transcript is level-blind, so an inaudible passage reads exactly like a normal one. Anything it flags is a decision to make BEFORE the EDL: boost it with `gain_db`, or cut the take entirely.
-3. **Converse.** Describe what you see; ask questions shaped by the material (content type, target length/aspect, pacing, must-keep/must-cut). No fixed checklist.
+3. **Ask only what blocks the cut.** Default is no question: the takes, their order and the source aspect already answer length, format and story. Ask only when the material cannot decide (two takes say opposite things, the audio is unusable, a longform job has no target length). One question, then keep going.
 4. **Detect the colour profile — do NOT ask.** Run `detect_color.py <source>`.
    The answer is in the file; asking put a measurable question on the user.
    - **`rec709` (normal)** → no grade. `"grade": ""`. A standard profile already
@@ -309,7 +337,15 @@ Goal: best take of every beat, cut on silence, graded image, clean `cut.mp4` for
      a LOG curve. Show what was measured, then ask.
    Still show the `--candidates` montage before committing a LOG grade: detection
    picks the curve, the user picks the look.
-5. **Propose the cut strategy** (4–8 sentences: shape, takes, cut direction, grade direction, length estimate). **Wait for confirmation.**
+   **Phone / natural-light source? Check the light too** — `stabilize_light.py <source>
+   --edit-dir <edit>` on every one. iPhone auto-exposure and auto-white-balance hunt
+   during a take (IMG_9984: wall luma 114–135, U/V swinging every 2–3 s), so cuts
+   juxtapose different exposure/WB and the look "starts wrong and corrects along the
+   take"; v1–v3 of that reel tried static grades and all failed, v4 normalized the
+   source and fixed it. `drifting` ⇒ `--apply` and point the EDL `sources` at
+   `stable/<name>.mp4` BEFORE cutting, and say so in one line in chat. `stable` ⇒
+   nothing to do.
+5. **State the cut strategy and keep going** (2–4 sentences in chat: shape, takes used, grade, length estimate — plus the `roteiro.md` gaps when there is one). It is a heads-up, not a gate: do not wait. The one gate is step 8.
 6. **Execute.** Produce `edl.json` (schema below; editor sub-agent brief for multi-take). Set cut edges from `speech_regions.py`, not raw Whisper times. Render: `render.py edl.json -o cut.mp4 --no-subtitles` (+`--voice-master` if wanted; longform: `--keep-resolution`). **The J-cut runs by default** — see below; you do not ask for it and you do not configure it per project.
 7. **Self-eval (numeric first).** `verify_cut.py edl.json cut.mp4` (longform: `--min-silence 1.2`). Clean → done. Flags → `timeline_view` ONLY the flagged junctions, fix, re-render. Cap 3 loops, then surface remaining flags to the user.
 8. **Show `cut.mp4` and wait for approval.** The phase gate.
@@ -369,6 +405,7 @@ Reason about the image, don't preset-blind. Mental model ASC CDL: per channel `o
   behaving correctly at 8- and 16-bit. `curves`, `colorbalance`, `hue` and `eq` are
   bit-depth-safe. Keep that guard in front of any new grade caller.
 - **Standard/Rec.709** → light corrective or none. A user `.cube` goes first as `lut3d=`.
+- **Never put `vignette` in the Phase-1 grade of a shortform edit with zoom.** zoomCuts/zoomAuto crop the graded picture, so a baked vignette is cropped away as zoom accumulates and the look fades along the video. Use the Phase-2 overlay instead (`edit-data.json` `vignette`, PNG from `helpers/make_vignette.py`).
 
 ### LOG / HDR sources
 
@@ -408,7 +445,8 @@ Tune per voice: brighter → raise treble/3.2k; warmer → back those off, lift 
 
 **Fine-comb the silences — Whisper times are NOT cut edges:**
 - Onsets drift early (bakes dead air at a segment head); ends stretch across silence (a 4s "phrase" may be 1s of talk); restarts get collapsed into one stretched word (the doubled take is invisible in text but audible).
-- Fix: edges from `speech_regions.py` — start → region onset −30ms, end → offset +50–80ms (the trail keeps the word's decay; cutting at the offset clips the last sibilant). Inside merged speech blocks, place the edge by eye on a fine `timeline_view`.
+- Fix: edges from `speech_regions.py` — start → region onset −30ms, end → see the quiet-tail rule below. Inside merged speech blocks, place the edge by eye on a fine `timeline_view`.
+- **A quiet tail is speech too — the end edge is never the gate's offset.** People let the last word of a sentence fall ("de *você*", "do mesmo *jeito*"); its decay sits under `speech_regions.py`'s −33 dB gate, so the region ends while the word is still sounding. A cut there swallowed "você" on a delivered Reel. At every range END: take the LATER of the region offset and the transcript's last-word end, then add **250ms** of trail (up to ~500ms at a beat change; the owner asked for a breath, not a dry cut). Then confirm the tail actually decays: RMS in 100ms windows after the word must reach ≈ −45 dB inside the trail; if it doesn't, extend. `render.py`'s J-cut tail trim measures silence at −45 dB and never trims the last 150ms, so it cannot eat this trail. Don't go to 700ms by default: every extra breath re-opens the pause the J-cut exists to close, and `verify_cut.py` flags dead air at ≥ 0.5s.
 - If the user flags a gap/clip after render, re-run `speech_regions.py` around that timestamp — don't nudge blindly.
 - **A quiet onset is speech too.** `speech_regions.py` is a loudness gate: a word spoken under its threshold (a soft "um", "Copie" starting low — the same takes `voice_levels.py` flags) is reported as silence and the cut starts inside the word ("pie o prompt"). At every range START compare the region onset with the transcript's first word: if the word starts > 60ms earlier, use the transcript time −50ms. Shipped twice on one Reel before this rule.
 - **A stretched word can hide a false start, and the stretch also mis-attributes every word around it.** When "de" spans 6.16→8.64, the words the source transcript places on either side may belong to *different takes* — the speaker trailed off, paused, and restarted the whole sentence. The text shows one clean sentence; the audio holds two attempts.
@@ -495,16 +533,12 @@ starts sounding like a different microphone.
 
 ---
 
-## Delegating work to subagents — which model
+## Delegating work to subagents — runtime-aware models
 
-Anything that CREATES or improves what the viewer sees — stage components (3D,
-infographics, interface mockups), their layout around the speaker, scene
-direction, headline copy — runs on **Opus**: visual judgment is the product,
-and a weaker model's objects were rejected in production (placed over and above
-the host instead of behind him). **Sonnet** only for mechanical work from a
-finished spec (wiring, renames, helpers with a clear contract, running checks);
-**Haiku** for converting assets and batch checks. Pass `model` explicitly on
-every delegation and state the plan with a cost estimate first.
+Use the current host's available model names. Preserve the user's selected
+frontier model for creative direction. Never request an unavailable model from
+another harness or imply that a model name guarantees visual quality. Delegate
+only when the user or active workflow authorizes it; otherwise do the work here.
 
 # PHASE 2 — read the track reference (after the gate)
 

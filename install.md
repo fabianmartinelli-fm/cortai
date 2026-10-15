@@ -1,9 +1,9 @@
 ---
-name: fm-cut-install
-description: Verify or repair an FM Cut install (Claude Code, Codex, or any agent with a skills directory). The user installs with one command from README.md; this file is for checking that it worked and fixing what didn't.
+name: cortai-install
+description: Verify or repair an Cortaí install (Claude Code, Codex, or any agent with a skills directory). The user installs with one command from README.md; this file is for checking that it worked and fixing what didn't.
 ---
 
-# Editor de Vídeos com IA (fm-cut) install
+# Cortaí — Editor de Vídeos com IA install
 
 Use this file only for first-time setup, verification or repair. For daily
 editing, read `SKILL.md`. Always read `helpers/` — that's where the scripts live.
@@ -11,7 +11,7 @@ editing, read `SKILL.md`. Always read `helpers/` — that's where the scripts li
 > **The user installs, you verify.** `README.md` gives them one command:
 >
 > ```
-> uv run https://raw.githubusercontent.com/fabianmartinelli-fm/fm-cut/main/fm_cut_install.py
+> uv run https://raw.githubusercontent.com/fabianmartinelli-fm/cortai/main/cortai_install.py
 > ```
 >
 > That is the supported install and it is the user's action, not yours. If
@@ -24,8 +24,8 @@ editing, read `SKILL.md`. Always read `helpers/` — that's where the scripts li
 
 ## What the install consists of
 
-1. The skill directory itself — `~/.claude/skills/fm-cut`, or the equivalent for
-   Codex (`~/.codex/skills`) or Antigravity (`~/.gemini/config/skills`). `fm_cut_install.py` puts it there; it needs no git on the user's
+1. The skill directory itself — `~/.claude/skills/cortai`, or the equivalent for
+   Codex (`~/.codex/skills`) or Antigravity (`~/.gemini/config/skills`). `cortai_install.py` puts it there; it needs no git on the user's
    machine because it unpacks a tarball.
 2. Python deps via `uv sync`, which includes **WhisperX** — transcription is a
    normal dependency, not an extra.
@@ -41,7 +41,7 @@ keyless tool look like it needs an account.
 ## Two layouts
 
 - **User layout** (what the installer produces, and what you should assume): the
-  skill directory IS `~/.claude/skills/fm-cut` or `~/.codex/skills/fm-cut`.
+  skill directory IS `~/.claude/skills/cortai` or `~/.codex/skills/cortai`.
   Nothing to register, no symlink, identical on every OS.
 - **Contributor layout**: repo cloned wherever the user keeps projects, plus a
   link into the skills directory. Only for someone developing the skill. The
@@ -49,16 +49,16 @@ keyless tool look like it needs an account.
 
     ```bash
     # macOS / Linux
-    ln -sfn ~/Developer/fm-cut ~/.claude/skills/fm-cut
-    ln -sfn ~/Developer/fm-cut ~/.codex/skills/fm-cut
+    ln -sfn ~/Developer/cortai ~/.claude/skills/cortai
+    ln -sfn ~/Developer/cortai ~/.codex/skills/cortai
     ```
 
     ```powershell
     # Windows — a junction needs no admin rights, unlike a symlink
-    New-Item -ItemType Junction -Path "$env:USERPROFILE\.claude\skills\fm-cut" `
-      -Target "$env:USERPROFILE\Developer\fm-cut"
-    New-Item -ItemType Junction -Path "$env:USERPROFILE\.codex\skills\fm-cut" `
-      -Target "$env:USERPROFILE\Developer\fm-cut"
+    New-Item -ItemType Junction -Path "$env:USERPROFILE\.claude\skills\cortai" `
+      -Target "$env:USERPROFILE\Developer\cortai"
+    New-Item -ItemType Junction -Path "$env:USERPROFILE\.codex\skills\cortai" `
+      -Target "$env:USERPROFILE\Developer\cortai"
     ```
 
 ## Repair steps
@@ -68,12 +68,12 @@ Detect the platform before emitting commands. Do not hand a Windows user `ln`,
 alias for `Invoke-WebRequest` and takes different flags. Use `Select-String`,
 `Select-Object -First`, `Set-Content`, `Invoke-RestMethod`.
 
-Everything below calls the skill directory `<FMCUT>`.
+Everything below calls the skill directory `<CORTAI>`.
 
 ### Python deps
 
 ```bash
-uv sync --directory <FMCUT>
+uv sync --directory <CORTAI>
 ```
 
 `uv` reads `pyproject.toml`, provisions a Python 3.10–3.13 interpreter on its own
@@ -131,7 +131,7 @@ wired up.
 
 ```bash
 # macOS / Linux
-cd <FMCUT>
+cd <CORTAI>
 uv run python helpers/timeline_view.py --help >/dev/null && echo "helpers OK"
 uv run python -c "import cv2; print('opencv', cv2.__version__)"          # Phase-2 face tracking
 uv run python -c "import whisperx; print('whisperx OK')"                 # transcription
@@ -142,7 +142,7 @@ node --version && echo "node OK (Phase 2)"
 
 ```powershell
 # Windows — no grep/head; use Select-String and Select-Object
-cd <FMCUT>
+cd <CORTAI>
 uv run python helpers/timeline_view.py --help > $null; if ($?) { "helpers OK" }
 uv run python -c "import cv2; print('opencv', cv2.__version__)"
 uv run python -c "import whisperx; print('whisperx OK')"
@@ -171,8 +171,8 @@ time, before anything has been inspected, pre-empts that with a guess.
 ## Keeping the skill current
 
 - Re-run the install command. It replaces the skill and preserves `.env`.
-- On the contributor layout: `git -C <FMCUT> pull --ff-only`, then
-  `uv sync --directory <FMCUT>` if `pyproject.toml` changed.
+- On the contributor layout: `git -C <CORTAI> pull --ff-only`, then
+  `uv sync --directory <CORTAI>` if `pyproject.toml` changed.
 
 ## Cold-start reminders
 
@@ -186,7 +186,7 @@ time, before anything has been inspected, pre-empts that with a guess.
   always this.
 - `ffmpeg` from static builds is fine. Any modern (≥4.x) build is enough.
 - `yt-dlp` is a Python dependency, not a system package. If a URL source fails
-  with "yt-dlp not on PATH", the venv is stale — `uv sync --directory <FMCUT>`.
+  with "yt-dlp not on PATH", the venv is stale — `uv sync --directory <CORTAI>`.
 - Node 18+ and `remotion-best-practices` are Phase-2 only. Phase 1 (cut + grade)
   works without them, so a user who only wants a clean cut can start immediately.
 - Remotion projects are scaffolded per-video by copying the skill's own template

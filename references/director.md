@@ -25,7 +25,7 @@ captions (Hormozi) · restraint in type and light (Apple keynote).
 
 ## 1. The director's pass — order of work
 
-Nothing is built before step 4 is approved. Steps 1–3 cost minutes and save renders.
+For a first direction, approve step 4 before building. An explicit revision request with concrete direction is already authorization: update the plan and execute. Steps 1–3 still apply.
 
 1. **Read the cut transcript** (`takes_packed.md` or a plain-text dump of
    `transcripts/cut.json` via a helper — never Read the raw JSON, Hard Rule 13).
@@ -43,7 +43,7 @@ Nothing is built before step 4 is approved. Steps 1–3 cost minutes and save re
    `#  t_in–t_out | spoken line (short) | viewer must understand | ONE visual idea`.
    If the "must understand" cell is empty or repeats the caption, the visual idea
    is `—` (talking head). Expect 30–50% of beats to be `—`.
-4. **Scene plan table for approval** (show it, wait for yes). A Phase-0
+4. **Scene plan table** (first direction: show and approve; authorized revision: document and proceed). A Phase-0
    `<edit>/roteiro.md` "Mapa de edição" is the first draft of this table —
    re-time it to the cut, keep its on-screen ideas where the beat survived:
 
@@ -53,7 +53,7 @@ Nothing is built before step 4 is approved. Steps 1–3 cost minutes and save re
    | 4 | 16.9–19.0 | "mas tem um porém" | virada | — | — | normal | música cai 0.6s | flash beam |
 
 5. **Build** `edit-data.json` (stage, scenes, captions.hero, light, transitions, SFX).
-6. **Measure** — `uv run python helpers/stage_occlusion.py <edit>` (section 2.5).
+6. **Measure** — when behind-the-subject items require a matte, run `uv run python helpers/stage_occlusion.py <edit>` (section 2.5). Full-frame explanatory scenes and front-only graphics need text/safe-area checks, not a missing-matte test.
    Fix every `move`/`front` verdict before looking at a single still.
 7. **Review stills** — ONE `contact_sheet.py` at each item's peak frame (the frame
    its key text/number is fully landed) + the cover frame 0. Judge them downscaled
@@ -275,7 +275,8 @@ Numbers that count or compare use `font-variant-numeric: tabular-nums`.
 
 Available: **Poppins, Inter, JetBrains Mono, Playfair Display, Lora, Libre
 Baskerville**. Max 2 families per screen (+ JetBrains Mono only for literal
-code/model IDs/prices per token).
+code/model IDs/prices per token). One exception: **Caveat 700**, only for the handwritten
+word of a `doodleBoil` mark (it does not count toward the 2 families).
 
 | Theme | Display | Text | Accent/special |
 |---|---|---|---|
@@ -373,12 +374,113 @@ a change the viewer should feel.
 | Flash / beam (`transitions[]`) | beat change: problem→solution→example→CTA | per Estilo strength (7/10/14f), beam leads 2f | `cut-click` |
 | Zoom-through | entering a new scene/"place" or going "inside" a concept ("dentro do modelo") | 8–12f | swoosh + soft impact |
 | Whip | list progression or time/place jump ("segundo…", "e em 2023…") | 6–8f with motion blur | swoosh (short) |
-| Mask reveal | a new scene background appears behind the speaker (silhouette or shape wipe) | 10–16f | riser tail → none |
+| Mask reveal (`transitions[]` `kind: "mask"`) | a new scene background appears behind the speaker: his silhouette grows out from the face (default), or a circle / diagonal wipe; pairs with a `scenes[]` entry starting on the same cut (`transition: "cut"`) | 10–16f (default 14), starts ON the cut, no lead | riser ending on the cut → the reveal itself silent |
 | Match cut | a shape carries over (coin → dot on a curve, circle → UI button) | 0–4f | optional tick |
+| Frame break (`effects[]` frameBreak) | a reveal of the screen/app being talked about, "saindo da tela" | 90–150f window, break ≥ 30f after the frame lands | swoosh on `breakAt` |
+| Pull-back reveal (`effects[]` pullBackReveal) | "o quadro maior", where something lives, end-of-beat context | 90–130f | swoosh-soft on the pull |
+| Vertigo (`effects[]` vertigo) | realization / shock ("e foi aí que eu percebi") | 50–90f | riser, or music drop |
 
 Rules: only between sentences/beats, never inside a sentence · ≤ 1 non-hard
 transition per ~8–10s, ~5 per 60s · never two in a row · none inside the hook
 window · the transition's sound is its only SFX in that half-second.
+
+### 6.1 Matte effects (`effects[]`, schema in `shortform.md` → "Efeitos com matte")
+
+Four whole-picture moves. Each is a HEAVY element (section 9): it counts as the
+pattern interrupt of its beat, takes the whole frame (no stage item, insert,
+split or hero in its window; captions stay, kept out of the effect's text zone)
+and wants ≥ 1.5–2s of plain talking head on both sides. **≤ 2 matte effects per
+video, never two of the same type, never adjacent.**
+
+| Effect | Use when | Spoken triggers (pt-BR) | Length | Sound | Framing / needs | Cap |
+|---|---|---|---|---|---|---|
+| `frameBreak` | the speaker "leaves" a screen, photo or app he is talking about; a reveal of himself | "saindo da tela", "fora do app", "na vida real", "isso aqui não é só um post", "deixa eu sair daqui" | 3–5s; `breakAt` on the stressed word, ≥ 1s after start (the frame must be read first) | swoosh-soft on `breakAt`, −18…−14 dB | medium/close shot with headroom (head top ≥ 140px below the frame top at the normal camera); matte + person_box over the window | ≤ 1 per video; never in the hook window unless it IS the hook |
+| `orbit` | he names 2–6 tools/brands/concepts together | "ChatGPT, Claude e Gemini", "as três ferramentas", "Notion, Slack e Drive", "todas essas IAs" | from the first name −3f to ≥ 1.2s after the last; 3–6s | one `pop` per item (−20 dB) on its `at`, or none; never a pop per revolution | any shot (makeRoom opens to 1.0×); matte; each item's `at` = its spoken name; items = library logos (`brand_library.py find`), else short words ≤ 10 chars | ≤ 1 per video; top band free (no hero, no top caption) |
+| `pullBackReveal` | context after a detail: where it lives, the bigger picture, the end of a beat | "o quadro maior", "é aqui que isso mora", "no seu celular", "de milhares de vídeos", "olha o todo" | 3–4.5s; pull starts on the trigger word | swoosh-soft (−18 dB) at the start; impact only if a title lands on a number | any shot; no matte; `to: title` needs a ≤ 4-word title; `phone` when the line is about an app/phone; `wall` for scale ("milhares", "todo dia") | ≤ 1 per video; may close a beat before the CTA, never the CTA itself |
+| `vertigo` | realization, shock, the turn of the story | "e foi aí que eu percebi", "foi quando caiu a ficha", "eu congelei", "aí tudo mudou" | 1.8–3s; starts ON the stressed syllable (the punch is the first frame) | riser ending on the line's last word, or 0.4–1s music drop (section 7.2 "silence") | medium/close shot with visible room depth (a blank wall shows nothing moving); matte | ≤ 1 per video; never in the hook window |
+
+Motion is built in (do not re-time it in data): entries expo-out / spring, moves
+in-out, exits in-out 10–12f or a hard cut with the picture. The effect's window
+should end on a cut or a sentence end; `exit: "cut"` (pullBackReveal, vertigo)
+only when `end` equals a `segments.json` cut. Review: stills at entry, peak and
+exit + the window as mp4 — check the matte edge on hair, no canvas edge, title
+and logos readable at 360px wide.
+
+**Editorial group (AI/tech content): `headlineWall` · `uiWorld` · `coverStory`.**
+Same HEAVY-element rules as the four above (whole frame, no stage item, insert,
+split or hero in the window, ≥ 1.5–2s of plain talking head around it). They
+count toward the same budget: **≤ 2 matte effects per video in total**, never
+two of the same type, never adjacent. Captions: the `gradiente` caption drops
+to the bottom band by itself in these windows. Keep `captions.windows` free
+of a `gradientY` there, and keep every essential string out of y ≈ 1280–1520.
+
+| Effect | Use when | Spoken triggers (pt-BR) | Length | Sound | Framing / needs | Cap |
+|---|---|---|---|---|---|---|
+| `headlineWall` | he cites news, a launch, a wave of coverage, "everyone is talking about it" | "todo mundo tá falando de…", "saiu em todo lugar", "essa semana lançaram…", "as manchetes", "a notícia é que…" | 4–6s; `highlightAt` on the word that names the punch headline, ≥ 0.8s after start (the wall must read as a wall first) | swoosh-soft at start (−18 dB) + one impact on `highlightAt` (−14…−12 dB); no per-card sound | close/medium shot. `behind` keeps him talking (default). `full` when the line is ABOUT the coverage and his face adds nothing for 1.5–2s, then `returnAt` on his next stressed word. Headlines are REAL (outlet + date from the user's links or the transcript), ≥ 5, ≤ 9 words each, pt-BR as published | ≤ 1 per video; never in the hook window |
+| `uiWorld` | he explains how a tool/agent works inside, a flow, "what happens when you ask" | "por dentro do app", "quando você pede…", "o agente faz o seguinte", "olha o que acontece", "ela lê o manual e…" | 4–7s; each panel `at` on the word it shows (the prompt on the question, the answer on its verdict). The world needs ≥ 0.5s before the first panel | whoosh at start (−20 dB), one click on a prompt's send (optional); never a sound per streamed word | any shot (he steps back to `speakerScale` 0.84). ≤ 3 back panels (top band, decorative or secondary text) + ONE front slot in the band above the head (resting on the hair, never the chin or the caption band) handed over with `until` (prompt → answer); the back panels recede while it is up, so give them ≥ 1s alone first. Panel copy ≤ 9 words (it is set at 40–44px); code lines ≤ 24 chars | ≤ 1 per video |
+| `coverStory` | the cover: frame 0 of a Reel whose hook is a statement/thesis, or a "capa" beat that frames the whole topic ("o assunto do ano") | hook lines; "a pergunta é…", "a matéria de capa", "o tema que ninguém explica" | at start 0: 2.5–4s, ending on the hook's last word (it replaces the hook: `hook.enabled: false`, hook copy → lead line). Mid-video: 2–3s | none at frame 0 (the first sound is his voice); mid-video a cut-click or soft impact on the masthead | headroom ≥ 120px above the head at 1.0× (the masthead needs the band; makeRoom gives it). Masthead = ONE word ≤ 8 letters that names the topic (not the brand, not a verb). Lead line ≤ 6 words. ≤ 3 lines in total | **≤ 1 per video** |
+
+Interaction notes: a `coverStory` at 0 replaces the hook card. The two never
+share a frame, because the masthead and the hook headline fight for the same
+band. `headlineWall` in `behind` mode and `uiWorld` replace the ROOM, so check
+the matte edge on hair against the new background (the choke handles normal
+hair; frizz or motion blur may still show a thin fringe). For fast hand motion
+crossing a front panel, the panel wins: that is intended. Review: stills at
+entry, the highlight/answer landing and exit, plus the window as mp4, read at
+360px wide.
+
+**Style group: `glassType` · `doodleBoil` · `paperCut`** (schema in
+`shortform.md` → "Grupo 3 — estilo"). They change how a beat LOOKS. Budget:
+`paperCut` is a HEAVY matte effect (whole frame, same rules and same
+**≤ 2 matte effects per video** budget as above). `glassType` is a hero word
+(section 3.3), not a matte effect: it replaces the beat's hero, counts as a
+pattern interrupt and as the beat's one kinetic-type moment, and does NOT count
+toward the matte budget even in `behind`. `doodleBoil` is a light accent: it
+counts as an item (pattern interrupt), never toward the matte budget, and may
+sit on a plain talking-head stretch with nothing else in the frame.
+
+| Effect | Use when | Spoken triggers (pt-BR) | Length | Sound | Framing / needs | Cap |
+|---|---|---|---|---|---|---|
+| `glassType` | ONE key concept word is the beat — the word the viewer must leave with ("contexto", "agentes", "manual", "regras") and it is abstract (a picture would be a stretch) | the word itself, stressed: "o segredo é **contexto**", "isso aqui são **agentes**", "o nome disso é…", "a palavra é…" | 1.5–2.5s; `start` 2–3f before the stressed syllable (the de-fog lands on it); end ≥ 4f before the next caption block that would go to the top | swoosh-soft (−20 dB) at start, or none; never an impact (glass is quiet) | ≥ 110px of room above the head at 1.0× (makeRoom gives it); matte for `behind`. Bright wall → keep `backing: "soft"`; dark room → `none`. On a close shot both depths sit in the hairline band — never ask it to sit on the face or in y 1280–1520 | ≤ 2 per video, never two within 15s, never the same word twice; never with a `captions.hero` in the same beat |
+| `doodleBoil` | a playful aside, pointing at himself or at a thing ("esse cara aqui"), a teaser circled, a self-ironic beat, a list he counts on his fingers | "olha isso", "esse aqui", "repara", "(risos)", "fala sério", "spoiler", "o segredo", "eu, no caso" | each mark 0.8–2s; draw starts on the word it annotates; a window holds ≤ 4 marks, ≤ 2 on screen at once | one `caption-scratch` (−20…−18 dB) per window or per mark draw — never per boil | any shot; person_box. Marks go round the head, not over eyes/mouth; the word ≤ 14 chars; colour = accent (or white on a warm room) | ≤ 3 windows per video as an accent; never in the hook window over the headline; never on a serious/emotional line |
+| `paperCut` | a lighter, playful beat or a LIST (2–4 items that land one per spoken beat), a "receita" / "kit" / "o que você precisa" moment | "são três coisas", "primeiro… segundo…", "o kit é", "você só precisa de", "anota aí", "o combo" | 3–6s; first sticker ≥ 0.6s after start (the cut-out must read first), each sticker on its item's word | `ui-pop` per sticker (−18…−16 dB); a paper-rustle / swoosh-soft at start optional; never a click per step | any shot (makeRoom + step back); full matte + person_box; sticker copy ≤ 18 chars, the strip colour = accent | ≤ 1 per video as an accent (unless it is the whole-video look, below); never in the hook window; not on a serious/CTA line |
+
+Interaction notes: all three push the `gradiente` caption to the bottom band
+in their windows; keep `captions.windows` free of a `gradientY` there. A
+`glassType` IS the beat's hero: drop the `captions.hero` entry it replaces. A
+`doodleBoil` circle round the face and a front stage item never share a frame.
+`paperCut` takes the whole frame like the other matte effects (no stage item,
+insert or split inside it). Stepped timing in `doodleBoil` (on twos) and
+`paperCut` (12fps) is the style: never ask for a smoother version, and never
+mix a smooth-motion item into the same window.
+
+**Accent or whole-video look.**
+- `glassType` — an **accent**. A glass word every beat stops reading as glass and
+  starts reading as a font; two per video, max.
+- `doodleBoil` — works both ways. As an accent: ≤ 3 windows. As a **whole-video
+  look** ("Rabisco"/sketchbook): marks on most beats, but ≤ 1 window per ~8s and
+  ≤ 2 marks on screen; pair with `limpa`, captions `simples` or `minimal`
+  (a hand-drawn caption fights the marks), headline `outline` or `card`,
+  flashCut OFF (the boil is the energy), sfx on with one scratch per window.
+- `paperCut` — an accent by default; as a **whole-video look** ("Recorte") the
+  collage carries the video: one `paperCut` window per beat (it then ignores the
+  per-video cap but still never two windows back to back without ≥ 1.5s of the
+  plain room between them, and never in the hook window — the hook stays the
+  real room), the same `paper` and strip colour across the video, stickers for
+  every list. Pair with `limpa`, headline `card` or `caixa`, captions `simples`
+  or `stacked`, `zoomCuts` off inside the windows (the step back is the move),
+  flashCut OFF, sfx on.
+- Mapping to the Estilo presets: a whole-video look would be a new entry in the
+  Presets row (like "Vidro claro") that only FILLS the existing picks listed
+  above and points to these rules (`preset: "rabisco"` / `preset: "recorte"`);
+  the effects themselves are director placements in `effects[]`, not Estilo
+  picks. Until such presets exist in `STYLE_CATALOG` (app.js), offer the look in
+  chat after the Estilo save and apply it only on a yes.
+
+Review: stills at the draw / landing / exit of each mark or sticker, the
+glass word at its landing frame and full-res crop (it must read as glass —
+the room bending inside the letters — not as beige plastic), plus the window
+as mp4 at 360px wide.
 
 ---
 
@@ -477,7 +579,7 @@ Reference: voice peaks sit around −6…−3 dBFS before loudnorm. Every SFX pe
 
 | Theme | Components | Depth | Captions / hero | Sound | Look/transition |
 |---|---|---|---|---|---|
-| AI / tech launch | `badge` (brand logo, library), `nodes` for agents, `glassCard` for features, `model` if a device | 3D behind side; badge front on name | hero the product name once + 1 key capability | whoosh, impact on name reveal, riser into demo | `cool` only for "how it works"; zoom-through into the demo |
+| AI / tech launch | `badge` (brand logo, library), `orbit` (effects[]) when 2+ tools are named together, `nodes` for agents, `glassCard` for features, `model` if a device | 3D behind side; badge front on name | hero the product name once + 1 key capability | whoosh, impact on name reveal, riser into demo | `cool` only for "how it works"; zoom-through into the demo |
 | Pricing / cost comparison | `bars` (2 groups, one per side), `counter`, `coins`, `numeral` strike→replace | behind side zones, values fully clear | hero the price or the multiplier ("5×") | ticks on counter, impact on final value, music drop before it | hard cuts; one flash at the verdict |
 | Tutorial / how-to | `checklist`, `chatInput`, `phone`, `callouts` | FRONT (it's UI) in top band | hero only the tool/command name | UI clicks, typing ticks (quiet) | whip between steps, else hard cuts |
 | Security / risk | `gauge` (low = bad), `flow` (attack path), `matrix` do/don't, `numeral` | gauge/flow behind; warnings front if UI | hero the risk word ("vazamento") or the number | low impact, riser, silence before the risk | `noir` for the threat stretch, back to base for the fix |
@@ -554,3 +656,11 @@ Run in order; every line is a yes/no.
 8. Hard cut by default; transitions only on beat changes.
 9. Never ease-in on an entry; one mover at a time.
 10. No sound over a word; duck music under hits; silence before the payoff.
+
+
+## Cinematic brief override
+
+Read `cinematic.md` for cinematic direction, full-frame explanations, beat-map
+audio, contrast and mobile-size review. The classic card rhythm is not a general
+quality ceiling. Meaningful visual changes, factual sourcing and motion playback
+are separate delivery criteria.

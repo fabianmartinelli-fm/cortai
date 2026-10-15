@@ -1,6 +1,6 @@
-# Editor de Vídeos com IA
+# Cortaí — Editor de Vídeos com IA
 
-**Skill `/fm-cut` · FM Solutions**
+**Skill `/cortai` · FM Solutions**
 
 **Editor de vídeo por conversa, gratuito e local.** Você coloca o material bruto
 numa pasta, abre seu agente de IA ali dentro e diz *"edita isso num Reels"*. Ele
@@ -11,7 +11,7 @@ legenda da postagem para cada rede.
 Funciona em **short-form vertical** (Reels, TikTok, Shorts) e **longform
 horizontal** (YouTube), com **Claude Code**, **Codex** e **Gemini/Antigravity**.
 
-> O Editor de Vídeos com IA é um fork da [FM Solutions](https://fmsolutions.ai) do
+> O Cortaí é um fork da [FM Solutions](https://fmsolutions.ai) do
 > **[Edvid](https://github.com/fillrochaa/edvid)**, criado pela **Creator Factory**
 > (MIT). O método, a base da skill e o preview vêm do Edvid, e o crédito é deles.
 > As adaptações listadas abaixo são nossas. Detalhes em [NOTICE.md](NOTICE.md).
@@ -69,10 +69,10 @@ oficial: `curl -LsSf https://astral.sh/uv/install.sh | sh`.
 **Feche e reabra o terminal** depois de instalar. Programas novos só aparecem
 numa janela nova.
 
-### 2. Instale o Editor de Vídeos com IA (um comando)
+### 2. Instale o Cortaí (um comando)
 
 ```bash
-uv run https://raw.githubusercontent.com/fabianmartinelli-fm/fm-cut/main/fm_cut_install.py
+uv run https://raw.githubusercontent.com/fabianmartinelli-fm/cortai/main/cortai_install.py
 ```
 
 É o mesmo comando no Mac, no Windows e no Linux. O instalador descobre qual
@@ -80,11 +80,11 @@ agente você usa, instala a skill e a skill do Remotion, instala as dependência
 e confere `ffmpeg`, `node` e `uv` no fim.
 
 **Quer a trilha com IA já instalada?** Acrescente `--music`. Isso baixa o
-ACE-Step 1.5 e os modelos, cerca de 10 GB uma vez só. Sem essa opção, o Editor de Vídeos com IA
+ACE-Step 1.5 e os modelos, cerca de 10 GB uma vez só. Sem essa opção, o Cortaí
 instala na primeira vez que você pedir trilha.
 
 ```bash
-uv run https://raw.githubusercontent.com/fabianmartinelli-fm/fm-cut/main/fm_cut_install.py --music
+uv run https://raw.githubusercontent.com/fabianmartinelli-fm/cortai/main/cortai_install.py --music
 ```
 
 ### Atualizar
@@ -97,7 +97,7 @@ Rode o mesmo comando de novo.
 
 1. Coloque seus vídeos brutos numa pasta.
 2. Abra o agente **dentro dessa pasta**.
-3. Chame `/fm-cut` e diga o que quer: *"faz a edição completa desse vídeo para
+3. Chame `/cortai` e diga o que quer: *"faz a edição completa desse vídeo para
    Reels"*.
 
 Tudo o que é gerado vai para a subpasta `edit/`. Seus arquivos originais não são
@@ -123,14 +123,14 @@ A trilha é composta pelo **ACE-Step 1.5** no seu computador, a partir do tema e
 do clima do vídeo: gênero, instrumentos, andamento e mood. É **instrumental**,
 fica mixada por baixo da voz e **pode ser usada comercialmente** (MIT).
 
-- O motor fica fora da skill, em `~/.cache/fm-cut/ACE-Step-1.5` (mude com
-  `FMCUT_MUSIC_DIR`), num ambiente próprio.
+- O motor fica fora da skill, em `~/.cache/cortai/ACE-Step-1.5` (mude com
+  `CORTAI_MUSIC_DIR`), num ambiente próprio.
 - Espaço: ~10 GB de modelos, baixados uma vez.
-- Se preferir uma música sua, mande o mp3 e o Editor de Vídeos com IA mixa do mesmo jeito.
+- Se preferir uma música sua, mande o mp3 e o Cortaí mixa do mesmo jeito.
 
 ## Sobre a transcrição
 
-O Editor de Vídeos com IA usa o [WhisperX](https://github.com/m-bain/whisperX): transcreve com o
+O Cortaí usa o [WhisperX](https://github.com/m-bain/whisperX): transcreve com o
 Whisper e faz **alinhamento forçado** de cada palavra contra o áudio. É isso que
 deixa a legenda animada sincronizada. Os modelos baixam na primeira transcrição
 (alguns GB) e ficam em cache.

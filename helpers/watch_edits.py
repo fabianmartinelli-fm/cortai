@@ -74,7 +74,7 @@ def digest(p: Path) -> str:
 def music_engine_installed() -> bool:
     """Same test as music_local.installed(), kept dependency-free here."""
     import os
-    d = Path(os.environ.get("FMCUT_MUSIC_DIR", Path.home() / ".cache" / "fm-cut" / "ACE-Step-1.5"))
+    d = Path(os.environ.get("CORTAI_MUSIC_DIR", Path.home() / ".cache" / "cortai" / "ACE-Step-1.5"))
     return (d / "pyproject.toml").exists() and (d / ".venv").exists()
 
 

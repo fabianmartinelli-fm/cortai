@@ -6,7 +6,7 @@ AMD and Intel. Its output can be used commercially.
 
 The engine lives OUTSIDE the skill, in its own uv environment, because its torch
 pin differs from WhisperX's and it is several GB:
-    $FMCUT_MUSIC_DIR  (default: ~/.cache/fm-cut/ACE-Step-1.5)
+    $CORTAI_MUSIC_DIR  (default: ~/.cache/cortai/ACE-Step-1.5)
 Models (~10 GB) download on first use into <that dir>/checkpoints.
 
 Usage:
@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 REPO_URL = "https://github.com/ace-step/ACE-Step-1.5.git"
-ENGINE_DIR = Path(os.environ.get("FMCUT_MUSIC_DIR", Path.home() / ".cache" / "fm-cut" / "ACE-Step-1.5"))
+ENGINE_DIR = Path(os.environ.get("CORTAI_MUSIC_DIR", Path.home() / ".cache" / "cortai" / "ACE-Step-1.5"))
 RUNNER = Path(__file__).resolve().parent / "acestep_runner.py"
 
 # ACE-Step reads a descriptive caption. Framing it as a finished instrumental

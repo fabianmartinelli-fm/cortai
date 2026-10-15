@@ -45,6 +45,14 @@ Then copy `cut.mp4` into `public/` and generate the data files below.
   },
   "cardTheme": "dark",               // "light" = every glassCard renders as glassLight
   "sfx": true,                       // false = no template SFX at all ("só voz")
+  // optional fixed vignette — OMIT for no overlay (renders stay byte-identical). The
+  // Phase-1 grade must NOT carry `vignette` when the edit zooms: zoomCuts/zoomAuto crop
+  // it away and the look fades along the video. Bake once at the edit's size:
+  //   uv run python helpers/make_vignette.py remotion/public/vignette.png --size 1080x1920
+  // drawn above video/effects/inserts, below graphics, hook and captions.
+  // "vignette": {"src": "vignette.png",          // default vignette.png (black + alpha)
+  //              "hideDuring": ["uiWorld",       // effects[].type or stage[].component names,
+  //                             {"start": 19.4, "end": 23.5}]},  // or explicit windows: 6f fade out/in
   "hook": {                          // static headline, first ~4s (always on)
     "enabled": true, "endSec": 4.0,
     "style": "card",                 // "card" (default) | "outline" | "realce" | "misto" | "caixa"
@@ -120,6 +128,9 @@ Then copy `cut.mp4` into `public/` and generate the data files below.
 ## Render
 
 `npx remotion render Reels out/render.mp4`, loudnorm → `edit/final.mp4`.
+`remotion.config.ts` renders PNG frames in the bt709 colour space; Remotion's
+default (JPEG + BT.601 full range, tagged bt470bg) shifts colour once the mux
+stamps bt709 on it — see the delivery mux in `references/shortform.md`.
 Verify stills at cut boundaries (no black edges) before the full render.
 `generate_sfx.py` regenerates the sfx pack if ever needed.
 

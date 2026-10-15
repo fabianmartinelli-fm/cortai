@@ -33,6 +33,7 @@ import segData from '../public/segments.json';
 import editData from '../public/edit-data.json';
 import {CustomGraphics} from './CustomGraphics';
 import {Stage} from './Stage';
+import {Effects} from './Effects';
 import {StackedCaptions} from './StackedCaptions';
 import {ScatterCaptions} from './ScatterCaptions';
 import {GradientCaptions} from './GradientCaptions';
@@ -128,6 +129,15 @@ export type EditData = {
   };
   inserts: Insert[];
   behind: Behind[];
+  // whole-picture matte effects — schema in Effects.tsx / shortform.md "Efeitos com matte"
+  effects?: import('./Effects').Effect[];
+  // Fixed full-frame vignette overlay (see <Vignette/> below). Absent = nothing
+  // drawn. NEVER bake `vignette` into the Phase-1 grade of an edit with zoom: the
+  // camera crops it away. `src` is a black+alpha PNG in public/ (helpers/
+  // make_vignette.py); `hideDuring` fades it out over windows that bring their
+  // own canvas — a string names an effects[].type (or stage[].component), an
+  // object is an explicit {start,end} in seconds.
+  vignette?: {src?: string; hideDuring?: (string | {start: number; end: number})[]};
   soundtrack: {enabled: boolean; file: string; volume: number};
   // false = no template SFX at all (whoosh, pop, cut click, stage sfx) — the
   // "só voz" mix. The final loudnorm pass still runs.
@@ -152,8 +162,13 @@ const STAGE_ITEMS = (editData as {stage?: RoomItem[]}).stage ?? [];
 // chest-band cards and the full-screen title card need no headroom: opening the
 // camera under them would undo the punch-in the edit is built on
 const NO_ROOM = new Set(['glassLight', 'titleCard']);
-// hero words (captions.hero) sit in the same band above the head: they open it too
-const ROOM_ITEMS = [...STAGE_ITEMS, ...HEROES].filter((it) => it.makeRoom ?? !NO_ROOM.has((it as RoomItem).component ?? ''));
+// hero words (captions.hero) sit in the same band above the head: they open it too.
+// effects[]: orbit (its ring needs the band round the head) and the editorial
+// group (headlineWall, uiWorld, coverStory: they need the room round him) and the
+// style group's glassType / paperCut (the word / the stickers live in that band) open it
+const FX_ROOM_TYPES = new Set(['orbit', 'headlineWall', 'uiWorld', 'coverStory', 'glassType', 'paperCut']);
+const FX_ROOM = ((editData as {effects?: (RoomItem & {type: string})[]}).effects ?? []).filter((e) => FX_ROOM_TYPES.has(e.type));
+const ROOM_ITEMS = [...STAGE_ITEMS, ...HEROES, ...FX_ROOM].filter((it) => it.makeRoom ?? !NO_ROOM.has((it as RoomItem).component ?? ''));
 // `enter: "zoomThrough"` items push the whole picture in a touch as they fly past
 const PUSH_ITEMS = STAGE_ITEMS.filter((it) => it.enter === 'zoomThrough');
 function pushFactor(frame: number, fps: number): number {
@@ -247,11 +262,14 @@ export function cameraAt(frame: number, width: number, height: number, fps: numb
 // children render inside the same transformed space.
 // startFrom: first frame of `src` to play — a full-length person matte mounted
 // inside a window starts at the window, not at its own frame 0.
-export const DynamicVideo: React.FC<{src?: string; frameOffset?: number; startFrom?: number; transparent?: boolean; children?: React.ReactNode}> = ({
+// muted: a second copy of the cut (effects[] redraw the picture) must not play
+// the voice twice — default mutes everything but the cut itself.
+export const DynamicVideo: React.FC<{src?: string; frameOffset?: number; startFrom?: number; transparent?: boolean; muted?: boolean; children?: React.ReactNode}> = ({
   src = 'cut.mp4',
   frameOffset = 0,
   startFrom = 0,
   transparent = false,
+  muted,
   children,
 }) => {
   const frame = useCurrentFrame() + frameOffset;
@@ -268,7 +286,7 @@ export const DynamicVideo: React.FC<{src?: string; frameOffset?: number; startFr
           transform: `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${S.toFixed(4)})`,
         }}
       >
-        <OffthreadVideo src={staticFile(src)} transparent={transparent} startFrom={startFrom || undefined} muted={src !== 'cut.mp4'} style={{width, height}} />
+        <OffthreadVideo src={staticFile(src)} transparent={transparent} startFrom={startFrom || undefined} muted={muted ?? src !== 'cut.mp4'} style={{width, height}} />
         {children}
       </div>
     </AbsoluteFill>
@@ -759,6 +777,29 @@ const HookIntro: React.FC = () => {
   );
 };
 
+// ============ VIGNETTE ============
+// Phase-1 vignette lives HERE, not in the graded picture: zoomCuts/zoomAuto
+// crop a baked-in vignette away, so the look fades as zoom accumulates. A fixed
+// overlay above the video, below graphics/hook/captions never moves.
+const VIGNETTE = D.vignette;
+const VIGNETTE_HIDE: {start: number; end: number}[] = (VIGNETTE?.hideDuring ?? []).flatMap((h) =>
+  typeof h === 'string'
+    ? [...(D.effects ?? []).filter((e) => (e as {type: string}).type === h), ...STAGE_ITEMS.filter((s) => (s as {component?: string}).component === h)]
+        .map((e) => ({start: (e as {start: number}).start, end: (e as {end: number}).end}))
+    : [h],
+);
+const Vignette: React.FC = () => {
+  const f = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  let o = 1;
+  for (const h of VIGNETTE_HIDE) {
+    const a = h.start * fps, b = h.end * fps;
+    o = Math.min(o, interpolate(f, [a, a + 6, b - 7, b], [1, 0, 0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}));
+  }
+  if (o <= 0) return null;
+  return <Img src={staticFile(VIGNETTE?.src ?? 'vignette.png')} style={{position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: o, pointerEvents: 'none'}} />;
+};
+
 // ============ MAIN ============
 export const Main: React.FC = () => {
   return (
@@ -767,7 +808,10 @@ export const Main: React.FC = () => {
       {/* base video + scene backgrounds + 3D/infographic/UI items + person matte */}
       <Stage />
       <BehindSubject />
+      {/* effects[]: matte effects, editorial + style groups (Effects.tsx) */}
+      <Effects />
       <Inserts />
+      {VIGNETTE ? <Vignette /> : null}
       <CustomGraphics />
       {D.hook.enabled ? <HookIntro /> : null}
       {D.captions.enabled

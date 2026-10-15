@@ -69,6 +69,7 @@ MIME = {
     ".webp": "image/webp",
     ".jpeg": "image/jpeg",
     ".svg": "image/svg+xml",
+    ".woff2": "font/woff2",
     ".mp4": "video/mp4",
     ".m4v": "video/mp4",
     ".webm": "video/webm",
@@ -144,7 +145,7 @@ def gen_thumbs(video: Path, out_dir: Path) -> None:
 
 
 def _music_engine_installed() -> bool:
-    d = Path(os.environ.get("FMCUT_MUSIC_DIR", Path.home() / ".cache" / "fm-cut" / "ACE-Step-1.5"))
+    d = Path(os.environ.get("CORTAI_MUSIC_DIR", Path.home() / ".cache" / "cortai" / "ACE-Step-1.5"))
     return (d / "pyproject.toml").exists() and (d / ".venv").exists()
 
 
@@ -353,7 +354,7 @@ class Handler(BaseHTTPRequestHandler):
     def _media_remove(self) -> None:
         """Remove a file from the project. It goes to the system TRASH (macOS
         Finder), never a hard delete — raw footage is irreplaceable. Elsewhere it
-        moves into a hidden .lixeira-fm-cut/ next to it."""
+        moves into a hidden .lixeira-cortai/ next to it."""
         body = self._read_body()
         if body is None:
             return
@@ -375,7 +376,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise OSError(r.stderr.strip() or "Finder recusou")
                 where = "Lixeira"
             else:
-                bin_ = p.parent / ".lixeira-fm-cut"
+                bin_ = p.parent / ".lixeira-cortai"
                 bin_.mkdir(exist_ok=True)
                 shutil.move(str(p), str(bin_ / p.name))
                 where = str(bin_)
