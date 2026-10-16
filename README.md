@@ -18,6 +18,52 @@ Tudo roda na sua máquina, sem custo por vídeo.
 
 ---
 
+## Comprou? Cole o comando que chegou no seu e-mail
+
+O e-mail da compra traz **um comando de instalação**. Abra o Terminal (macOS e
+Linux) ou o PowerShell (Windows), cole e aperte Enter. Ele baixa o Cortaí, instala
+a skill no seu agente (Claude Code, Codex ou Gemini/Antigravity), instala as
+dependências e confere o que falta. Não precisa de conta no GitHub.
+
+Quando terminar, **reinicie o agente**, abra uma sessão **dentro da pasta onde
+estão os seus vídeos** e use, nesta ordem:
+
+1. `/cortai demo`: roda o corte num clipe de exemplo que vem junto. Você vê o
+   resultado sem gravar nada.
+2. `/cortai setup`: uma entrevista curta (nicho, @ das redes, público, tom de voz
+   com 2 ou 3 exemplos seus, CTA padrão, idioma, cores, fontes e logo) que grava o
+   seu perfil em `~/.cortai/perfil.md`. É ele que faz o roteiro e a legenda da
+   postagem soarem como você, não como um texto genérico.
+3. `/cortai` + os seus vídeos na mesma mensagem.
+
+**Atualizar** é rodar o mesmo comando de novo: a skill é substituída pela versão
+mais recente e o seu perfil em `~/.cortai/` não é tocado.
+
+### O que você precisa
+
+- **Um agente de IA**: Claude Code (plano Pro ou Max), ChatGPT Codex ou Gemini/Antigravity.
+- **Sistema**: macOS, Windows ou Linux.
+- **Memória**: 16 GB de RAM recomendados. Com menos, a transcrição pode ficar
+  muito lenta ou parar com "MEMÓRIA ESGOTADA".
+- **Disco**: cerca de 6 GB livres para as dependências e os modelos de
+  transcrição. A trilha com IA local é opcional e pede mais ~10 GB.
+- **Remotion**: a Fase 2 usa o [Remotion](https://www.remotion.dev/license), grátis
+  para pessoas físicas e empresas com até 3 funcionários. Empresas maiores
+  precisam da licença de empresa do Remotion.
+
+O instalador confere `ffmpeg`, `node` e `uv` no fim e mostra o comando exato para
+o seu sistema se algum faltar.
+
+### O primeiro uso demora mais
+
+Tudo roda na sua máquina, sem custo por vídeo, mas os modelos baixam na primeira
+vez que são usados: a **primeira transcrição** baixa os modelos de fala (alguns
+GB) e a **primeira trilha com IA** baixa o gerador de música. Isso acontece uma
+vez só, e o Cortaí avisa quando está baixando. Os vídeos seguintes não pagam esse
+tempo.
+
+---
+
 ## Por que usar
 
 - **Começa no chat, sem configurar nada.** `/cortai` + os vídeos na mesma
@@ -100,10 +146,12 @@ liberada para uso comercial (MIT).
 
 ---
 
-## Instalação
+## Instalação interna (pelo GitHub)
 
-O repositório é **privado**: o acesso é liberado para a sua conta do GitHub
-depois da compra.
+Para quem desenvolve o Cortaí ou tem acesso ao repositório. Quem comprou usa o
+comando do e-mail, descrito no começo deste arquivo.
+
+O repositório é **privado**: o acesso é liberado para a conta do GitHub.
 
 ### 1. Os programas (uma vez)
 
@@ -154,9 +202,15 @@ e confere `ffmpeg`, `node` e `uv` no fim.
 Isso baixa o ACE-Step 1.5 e os modelos, cerca de 10 GB uma vez só. Sem essa
 opção, o Cortaí instala na primeira vez que você pedir trilha.
 
-**Prefere o pacote?** Cada versão também sai como `cortai.zip` na página de
-Releases do repositório: descompacte em `~/.claude/skills/cortai` e rode
-`uv sync` dentro da pasta.
+**Instalar de um pacote, sem `gh`.** O mesmo instalador aceita um tarball local
+ou uma URL, que é o que o comando do e-mail usa:
+
+```bash
+uv run --script cortai_install.py --pacote cortai-2.0.0.tar.gz
+```
+
+`scripts/publicar.sh` gera esse tarball (`git archive` do HEAD) e o publica no
+bucket `cortai-releases` do Supabase.
 
 ### Atualizar
 
@@ -194,9 +248,9 @@ deixa a legenda animada sincronizada. Os modelos baixam na primeira transcriçã
 
 ## Problemas comuns
 
-**O instalador diz que não conseguiu baixar o repositório.** Rode
-`gh auth login` com a conta que tem acesso e tente de novo. Também funciona
-definir `GH_TOKEN` com um token da sua conta.
+**O instalador diz que não conseguiu baixar o pacote.** Confira a conexão e rode
+o comando do e-mail de novo. (Na instalação interna: `gh auth login` com a conta
+que tem acesso, ou `GH_TOKEN`.)
 
 **O agente não encontra a skill.** Reinicie o agente. O instalador imprime onde
 instalou.
@@ -209,6 +263,8 @@ Acontece uma vez só.
 **"MEMÓRIA ESGOTADA" na transcrição.** A memória do Mac está cheia. Feche apps
 pesados ou reinicie o Mac.
 
+**O roteiro ou a legenda saíram genéricos.** Falta o perfil: rode `/cortai setup`.
+
 **Painel aberto e vazio no macOS.** Falta dar permissão de acesso à pasta
 (Ajustes → Privacidade → Arquivos e Pastas). Se a permissão já estiver ligada,
 reinicie o Mac.
@@ -220,3 +276,20 @@ reinicie o Mac.
 Veja [LICENSE](LICENSE) e os créditos de terceiros em [NOTICE.md](NOTICE.md).
 O Remotion, usado na Fase 2, é grátis para pessoas físicas e empresas com até 3
 funcionários; empresas maiores precisam da licença de empresa do Remotion.
+
+---
+
+## Já tem regras de conteúdo próprias?
+
+O Cortaí só lê o seu perfil (`~/.cortai/perfil.md`). Se você já mantém uma skill
+ou um guia de voz (funil, CTA, hashtags), aponte para ele na seção **Extras** do
+perfil:
+
+```markdown
+## Extras
+Use também ~/.claude/skills/minha-skill-de-conteudo/ se existir.
+```
+
+As Fases 0 e 3 leem esse caminho depois do perfil, e as regras dele prevalecem.
+Se o caminho não existir, é ignorado. É assim que o autor mantém a skill pessoal
+dele (`fabian-content`) funcionando junto, sem nada dela dentro do repositório.

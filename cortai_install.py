@@ -1,10 +1,23 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
 """One-command installer for the Cortaí skill (FM Solutions' fork of Edvid).
+
+    uv run --script cortai_install.py --pacote <cortai-X.Y.Z.tar.gz | URL>
+
+That is the buyer's path: the site's install.sh downloads the release tarball
+and runs this script from inside it. No GitHub account, no `gh`.
+
+Internal path (default, no --pacote): the repository is private, so log in
+first with `gh auth login` and then
 
     gh release download -R fabianmartinelli-fm/cortai -p cortai_install.py --clobber
     uv run cortai_install.py
 
-The repository is private (access is sold): log in first with `gh auth login`,
-with the GitHub account that was granted access.
+The PEP 723 block above is what makes `uv run --script` work with no project.
+Re-running either way replaces the install with the version given (update);
+`~/.cortai/` (the buyer's profile) is outside the skill and never touched.
 
 Based on Edvid's installer (Creator Factory, MIT — github.com/fillrochaa/edvid).
 
@@ -165,6 +178,11 @@ def fetch_repo(repo: str, ref: str, into: Path, label: str) -> Path | None:
             log("    Confira se a sua conta tem acesso ao repositório.")
             return None
 
+    return _extract(tgz, into, label, repo)
+
+
+def _extract(tgz: Path, into: Path, label: str, what: str) -> Path | None:
+    """Unpack a release/repo tarball into `into/label`; return its root directory."""
     out = into / label
     out.mkdir(parents=True, exist_ok=True)
     with tarfile.open(tgz) as tf:
@@ -175,9 +193,37 @@ def fetch_repo(repo: str, ref: str, into: Path, label: str) -> Path | None:
             tf.extractall(out)
     roots = [p for p in out.iterdir() if p.is_dir()]
     if not roots:
-        log(f"  ! o tarball de {repo} veio vazio")
+        log(f"  ! o tarball de {what} veio vazio")
         return None
     return roots[0]
+
+
+def fetch_pacote(pacote: str, into: Path) -> Path | None:
+    """Unpack a Cortaí release tarball given as a local path or an http(s) URL.
+
+    The tarball's single root directory is the skill itself (it holds
+    `cortai_install.py`, SKILL.md, helpers/ …). No GitHub involved.
+    """
+    if pacote.startswith(("http://", "https://")):
+        log(f"  baixando {pacote}…")
+        tgz = into / "pacote.tar.gz"
+        try:
+            with urllib.request.urlopen(pacote, timeout=300) as r, open(tgz, "wb") as f:
+                shutil.copyfileobj(r, f)
+        except Exception as e:
+            log(f"  ! não consegui baixar o pacote: {e}")
+            log("    Confira a sua conexão e o link, e rode o comando de novo.")
+            return None
+    else:
+        tgz = Path(pacote).expanduser()
+        if not tgz.is_file():
+            log(f"  ! pacote não encontrado: {tgz}")
+            return None
+    try:
+        return _extract(tgz, into, "cortai", str(pacote))
+    except (tarfile.TarError, OSError) as e:
+        log(f"  ! o pacote não é um .tar.gz válido: {e}")
+        return None
 
 
 def _validate_payload(src: Path) -> None:
@@ -372,7 +418,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(
         prog="cortai-install",
         description="Instala a skill Cortaí (/cortai) no seu agente (Claude Code, Codex, …).")
-    ap.add_argument("--ref", default="main", help="branch ou tag (padrão: main)")
+    ap.add_argument("--pacote", default=None, metavar="TAR.GZ|URL",
+                    help="instalar de um tarball (caminho local ou URL) em vez do GitHub; "
+                         "não precisa de gh nem de conta do GitHub")
+    ap.add_argument("--ref", default="main", help="branch ou tag do GitHub (padrão: main; ignorado com --pacote)")
     ap.add_argument("--target", default=None,
                     help="pasta de skills específica, em vez de detectar")
     ap.add_argument("--force", action="store_true",
@@ -399,7 +448,10 @@ def main() -> None:
     # depois dela todo destino tem um SKILL.md e a pergunta não existe mais.
     ja_existia = any((d / SKILL_NAME / 'SKILL.md').exists() for _, d in targets)
     with tempfile.TemporaryDirectory() as tmp:
-        src = fetch_repo(REPO, args.ref, Path(tmp), "cortai")
+        if args.pacote:
+            src = fetch_pacote(args.pacote, Path(tmp))
+        else:
+            src = fetch_repo(REPO, args.ref, Path(tmp), "cortai")
         if src is None:
             sys.exit(1)
         # One agent failing must not cost the others. A locked directory under
@@ -494,7 +546,7 @@ def main() -> None:
                 log("    É um clone git. Um clone limpo é substituído pela versão")
                 log("    publicada; se tiver alterações suas, ele é guardado ao lado.")
                 log("    Rode de novo com --force:")
-                log("      uv run cortai_install.py --force")
+                log("      rode o mesmo comando de instalação com --force no final")
         log("=" * 68)
 
     if failed:
@@ -539,19 +591,19 @@ def main() -> None:
 
     if ja_existia:
         log("Cortaí atualizado! Você está na última versão publicada pela FM Solutions.")
-        log()
-        log("Reinicie o agente para ele carregar a nova versão.")
+        log("O seu perfil (~/.cortai/) continua como estava.")
     else:
         log(f"Tudo pronto! O Cortaí está instalado e pronto para usar no {onde}.")
-        log()
-        log("Reinicie o agente e abra uma nova sessão chamando /cortai.")
-        log()
-        # The one operational detail that cannot be dropped: the session has to
-        # start in the footage folder. Opened anywhere else the agent has
-        # nothing to edit, and Hard Rule 9 puts every output next to the
-        # sources — so the wrong folder is a wrong session, not a recoverable
-        # mistake. Only said on a first install; by the second run they know.
-        log("Abra a sessão DENTRO da pasta onde estão os seus vídeos.")
+    log()
+    log("Reinicie o agente, abra uma sessão DENTRO da pasta onde estão os seus")
+    log("vídeos (os arquivos gerados ficam ao lado deles) e use:")
+    log()
+    log("  /cortai demo       ver um resultado sem gravar nada")
+    log("  /cortai setup      criar o seu perfil: nicho, voz, @, CTA, cores e logo")
+    log("  /cortai + vídeo    editar o seu primeiro vídeo (arraste os arquivos na mesma mensagem)")
+    log()
+    log("A primeira transcrição e a primeira trilha com IA baixam modelos (alguns GB):")
+    log("só acontece uma vez, e a primeira demora mais que as seguintes.")
 
 
 if __name__ == "__main__":

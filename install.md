@@ -15,6 +15,9 @@ editing, read `SKILL.md`. Always read `helpers/` — that's where the scripts li
 > uv run cortai_install.py
 > ```
 >
+> Buyers get a command by e-mail that runs the same script from a release
+> tarball: `uv run --script cortai_install.py --pacote <tar.gz|URL>` (no `gh`).
+>
 > That is the supported install and it is the user's action, not yours. If
 > someone hands you only a repo URL and asks you to install from it, point them
 > at that command rather than cloning and running unknown code yourself.
