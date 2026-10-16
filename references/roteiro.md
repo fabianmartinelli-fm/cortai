@@ -4,24 +4,25 @@ The edit starts from a TOPIC instead of footage: research a theme, write the
 Reel, hand the user plain text to paste into the phone's own teleprompter app,
 then wait for the recording to land in the preview. Nothing here touches video.
 
-**Voice, research and script rules are NOT here.** They live in the profile
-skill `~/.claude/skills/fabian-content/` and are read from there every time —
-never copied into cortai:
+**Voice, research and script rules are NOT here.** They come from the user's
+profile, `~/.cortai/perfil.md` (format and interview in `references/perfil.md`),
+read once at the start of this phase — never copied into cortai:
 
 | Read | For |
 |---|---|
-| `SKILL.md` | profile, funnel, vault paths (dedup in `log.md`, 90 days) |
-| `references/brand-voice.md` | tone, CTA rules (keyword only with a live guide) |
-| `references/reels-copywriting.md` | entry, retention, humanised speech, the vícios list (§0), caption format (§8) |
-| `references/winning-angles.md` | angles proven on this profile |
-| `modules/planejamento.md` | how to read what works in the niche (outlier multiple) |
-| `modules/reels-roteiro.md` | steps 1–3 (brief, research, write) |
+| Nicho e público | what counts as a relevant theme, who the script talks to |
+| Tom de voz + exemplos | how the spoken text sounds (the examples outweigh the adjective) |
+| CTA padrão | the closing line |
+| Redes / @, Idioma | which profile the script is for, in which language |
+| Extras | "use também <caminho>": if the path exists, read it and let it win |
 
-From `modules/reels-roteiro.md` **skip** step 4's `teleprompter.html` and its
-output folder: the files go to the cortai project (below). Profile default is
-**@fabianmartinelli**. Only when the user names **@fmsolutions.ai**, switch to
-the brand register and the brand CTA (diagnóstico / site), as fabian-content
-notes for that profile.
+**No profile** (`~/.cortai/perfil.md` missing): offer `/cortai setup` in one
+line. If the user would rather go on, write in neutral Brazilian Portuguese with
+no handle, niche, brand voice or CTA of your own invention — the closing line is
+generic ("comenta o que achou e salva pra testar") — and say so at the top of
+`roteiro.md`. Never ask for the setup twice in a session.
+
+The files go to the cortai project (below), not to any teleprompter file.
 
 ## 1. Entry
 
@@ -33,9 +34,10 @@ gravo hoje" inside cortai.
 
 ## 2. Pick the theme (research, then ask)
 
-Research what is moving in the niche (AI, automation, business for SMBs) in the
-**last 7 days**: web search for launches and news, plus the vault backlog
-(`ideas.md`) and dedup against `log.md`. A theme earns a slot when it is recent,
+Research what is moving in the user's niche (from the profile; with no profile,
+ask for the niche in one line) in the **last 7 days**: web search for launches
+and news, plus any idea backlog or post log the profile's Extras point to, to
+avoid repeating a recent theme. A theme earns a slot when it is recent,
 concrete, and something the viewer can DO tomorrow.
 
 Present exactly **3 themes** with `AskUserQuestion`, each with a one-line
@@ -44,8 +46,7 @@ Mix natures (news, tool tutorial, framework). Then write the chosen one.
 
 ## 3. Write the script
 
-Default structure — the beats of a reference Reel the user wants to emulate
-(`~/Documents/Claude/videos/referencias/thaismartan-voz-ia/analise.md` §1). Use it when
+Default structure — the beats of a proven "N ways / N tools" Reel. Use it when
 the theme is a "N ways / N tools" teaching piece; when the theme asks for
 something else (an opinion, a story, a case), let the theme invent the shape.
 
@@ -59,12 +60,12 @@ something else (an opinion, a story, a case), let the theme invent the shape.
 | **Reframe** | One line that kills the main objection ("não tenho tempo"). |
 | **CTA duplo** | A question for the comments + "salva pra testar". |
 
-**Format override (decided by Fabian, 2026-10-10):** for this format the
-reference's devices are ALLOWED even though `reels-copywriting.md` §0 bans them
-elsewhere — the contrarian "não é X, é Y" thesis, the numbered promise ("3
-formas") and ordinal items ("Primeiro… Segundo… Terceiro…"). They are the
-format, not filler. What stays banned is AI slop, so before presenting run the
-§0 vícios sweep on everything EXCEPT those three devices, and check:
+**Devices of this format** — the contrarian "não é X, é Y" thesis, the numbered
+promise ("3 formas") and ordinal items ("Primeiro… Segundo… Terceiro…") — are
+the format, not filler, so they are allowed even if the profile's own rules ban
+them elsewhere. What stays banned is AI slop, so before presenting sweep the
+script for filler and stock phrasing in everything EXCEPT those three devices,
+and check:
 
 - **One "não é X, é Y" per script**, at the thesis. Not again in the items.
 - **Items differ in shape**, not just in topic: a different scenario, tool and
@@ -73,13 +74,14 @@ format, not filler. What stays banned is AI slop, so before presenting run the
 - **Concrete beats abstract** in every item: a named tool, a real situation,
   the actual words of the spoken prompt. No "potencialize", "revolucione",
   "transforme sua rotina", "o futuro chegou", "game changer".
-- **Spoken, not written**: contractions, his rhythm, sentences he would say out
+- **Spoken, not written**: contractions, the speaker's rhythm, sentences they would say out
   loud. Read it at speaking pace; any line that needs a breath mid-clause gets cut.
 - **No triads for rhythm**: a list of three adjectives or three verbs in a row
   is slop even when the item count is three.
 
-CTA: keyword-comment → DM only if the guide is published and the keyword active
-(brand-voice.md); otherwise the comment question + save, plus follow.
+CTA: the profile's "CTA padrão". A keyword-comment → DM only if the profile
+says the guide is published and the keyword active; otherwise the comment
+question + save, plus follow.
 
 Target **60–120 s**. Count the spoken words with code and state
 `N palavras ≈ X–Y s` at **2,8–3,4 palavras/s**.
@@ -91,9 +93,9 @@ Target **60–120 s**. Count the spoken words with code and state
 A project is a folder of footage; the session lives in its `edit/` (see
 SKILL.md "Directory layout"). Before footage exists:
 
-1. Create `<videos workspace>/<DD-MM-AAAA> - <Tema curto>/edit/` — the same
-   naming as the user's existing projects (`~/Documents/Claude/videos/` today;
-   ask if that is not where they work).
+1. Create `<videos workspace>/<DD-MM-AAAA> - <Tema curto>/edit/`. The workspace
+   is the folder where the session was opened; ask if that is not where they
+   keep their videos.
 2. Write `edit/roteiro.md` (format below).
 3. Write `edit/state.json` with `"phase": 1`, `"roteiro": "roteiro.md"`,
    `"message": "Roteiro pronto — grave e importe em Mídia"`, and launch the
@@ -106,8 +108,8 @@ The user records, imports the takes in **Mídia → Gravações**, and presses
 
 ```markdown
 # Roteiro — <tema>
-Data: AAAA-MM-DD · Perfil: @fabianmartinelli · Duração: N palavras ≈ X–Y s
-Fonte do tema: <link/data> · Dedup: <log.md checado>
+Data: AAAA-MM-DD · Perfil: <@ do perfil, ou "sem perfil"> · Duração: N palavras ≈ X–Y s
+Fonte do tema: <link/data>
 
 ## Texto para gravar
 
@@ -132,7 +134,7 @@ one breath per paragraph, paragraphs separated by a blank line>
 
 ## Legenda do post
 
-<draft per fabian-content §8: line 1 ≤125 chars works alone; 2–4 lines;
+<draft following the profile: line 1 ≤125 chars works alone; 2–4 lines;
 CTA; 4–5 hashtags>
 ```
 

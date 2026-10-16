@@ -1,6 +1,6 @@
 ---
 name: cortai
-description: Cortaí, Editor de Vídeos com IA — FM Solutions' conversation-driven video editor (a fork of Edvid). Conversation-driven video editing for short-form vertical (Reels, TikTok, Shorts) and longform horizontal video. Use when asked to cut, grade, caption, add graphics, create a soundtrack, transcribe, or prepare video edits — and to START a video from a topic, before recording: `/cortai roteiro [tema]`, "cria um roteiro", "roteiro pra gravar", "tema pra gravar" run the optional Phase 0 (research a trending theme, write the Reel script, plain text for the phone teleprompter). Run Phase 1 (audio-led clean cut and grade), obtain approval, then build Phase 2 Remotion visuals and audio, and finish with the Phase 3 publication caption.
+description: Cortaí, Editor de Vídeos com IA — FM Solutions' conversation-driven video editor (a fork of Edvid). Conversation-driven video editing for short-form vertical (Reels, TikTok, Shorts) and longform horizontal video. Use when asked to cut, grade, caption, add graphics, create a soundtrack, transcribe, or prepare video edits — and to START a video from a topic, before recording: `/cortai roteiro [tema]`, "cria um roteiro", "roteiro pra gravar", "tema pra gravar" run the optional Phase 0 (research a trending theme, write the Reel script, plain text for the phone teleprompter). Run Phase 1 (audio-led clean cut and grade), obtain approval, then build Phase 2 Remotion visuals and audio, and finish with the Phase 3 publication caption. `/cortai setup` creates the user's profile (`~/.cortai/perfil.md`); `/cortai demo` runs Phase 1 on a bundled sample clip.
 ---
 
 # Cortaí — Editor de Vídeos com IA (`/cortai`)
@@ -287,12 +287,53 @@ Then delete `preview_edits.json` and update `state.json`.
 
 ---
 
+# Perfil do usuário — `/cortai setup`
+
+Tudo o que é pessoal (voz, nicho, @, CTA, cores, logo) vem do perfil do comprador
+em **`~/.cortai/perfil.md`**, nunca da skill. Pasta fora da skill: atualizar o
+Cortaí não apaga o perfil. Formato, entrevista e regras de leitura estão em
+**`references/perfil.md`** (leia quando for criar ou ler o perfil).
+
+- **`/cortai setup`** (ou "configura meu perfil"): rode a entrevista curta de
+  `references/perfil.md` — nicho, @ das redes, público, tom de voz com 2–3
+  exemplos, CTA padrão, idioma, cores/fontes e caminho do logo — e grave
+  `~/.cortai/perfil.md`. Perfil já existente: mostre e pergunte o que mudar.
+- **Fases 0 e 3** leem o perfil no começo. **Perfil ausente:** ofereça o setup
+  em uma linha e, se o usuário preferir seguir, use os padrões neutros
+  (português do Brasil, nenhum @, nicho, hashtag de marca ou CTA inventado).
+  Nunca pergunte o setup de novo na mesma sessão depois de uma recusa.
+- **Fase 2** usa cores, fontes e logo do perfil como ponto de partida do
+  diretor, sem sobrepor uma escolha feita na aba Estilo.
+
+# `/cortai demo` — ver um resultado sem gravar nada
+
+Para quem acabou de instalar. Roda a **Fase 1** num clipe de exemplo de ~20–30 s
+que acompanha a skill: `assets/demo/demo.mp4` (relativo a este SKILL.md).
+
+1. **Se `assets/demo/demo.mp4` não existir**, pare aqui e diga, em uma frase, que
+   o clipe de exemplo não veio nesta instalação e que o jeito de testar é mandar
+   `/cortai` com um vídeo seu de 30–60 s (fale uma frase, erre de propósito e
+   repita). Não invente nem baixe outro vídeo, e não tente rodar a Fase 1 sem fonte.
+2. Crie a pasta de trabalho `~/cortai-demo/` (nunca dentro da skill, Hard Rule 9)
+   e **copie** o clipe para lá. Avise que os arquivos gerados ficam em
+   `~/cortai-demo/edit/` e que dá para apagar a pasta depois.
+3. Rode a Fase 1 exatamente como na entrada chat-first (preview, inventário,
+   transcrição, cor, corte, `verify_cut.py`), com `ffprobe` e `detect_color.py`
+   normais. Sem perguntas, formato `source`. Explique em uma frase que é uma
+   tomada só, então o corte mostra a limpeza de silêncios e erros e o ajuste de
+   cor, não a montagem de várias tomadas.
+4. Pare no **`cut.mp4`** com o painel aberto. Diga o que o usuário está vendo
+   (linha do tempo, forma de onda, tecla `M` para marcar correção) e a próxima
+   etapa: aprovar o corte abre a Fase 2 (legendas, gráficos, trilha), que no
+   primeiro uso baixa o que falta e demora mais. Não siga para a Fase 2 sem ele pedir.
+5. Feche com os próximos passos: `/cortai setup` (perfil) e `/cortai` + os seus vídeos.
+
 # PHASE 0 — Roteiro (optional, before recording)
 
 When the user starts from a topic instead of footage (`/cortai roteiro [tema]`,
 "cria um roteiro", "tema pra gravar"), **read `references/roteiro.md`**. It
 researches a trending theme (3 options when none is given), writes the Reel
-with the `fabian-content` skill's voice and rules, and saves
+in the voice of the user's profile (`~/.cortai/perfil.md`, see "Perfil do usuário"), and saves
 `<edit>/roteiro.md` in a new project: **Texto para gravar** (plain spoken text
 for the phone teleprompter), Texto na tela, Mapa de edição and Legenda do post.
 No teleprompter.html. The user records and sends the takes in chat (or imports
@@ -577,8 +618,9 @@ A Phase-0 `roteiro.md` carries a "Legenda do post" draft — refine it, don't
 start over.
 Set `"post": "post.json"` + `"phase": 4` in `state.json` — the **Postagem** tab
 unlocks, where the user edits, toggles hashtags and copies. No gate before it;
-it ships in the same turn as the final render. The user's own profile/brand
-content skill (brand voice, caption playbook) overrides the defaults in that reference.
+it ships in the same turn as the final render. The user's profile
+(`~/.cortai/perfil.md`: voice, CTA, @, base hashtags) overrides the defaults in
+that reference; with no profile, write neutral copy (no handles, niche or CTA invented).
 
 ## Memory — `project.md`
 

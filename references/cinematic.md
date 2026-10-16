@@ -1,7 +1,7 @@
 # Cinematic explanatory editing — Cortaí
 
 Use for an explicit cinematic / motion graphics request or the
-`vidro-claro-cinematico` preset. Source: Fabian's editorial feedback, 2026-10-11.
+`vidro-claro-cinematico` preset. Source: editorial feedback, 2026-10-11.
 
 ## Brief and authorization
 
@@ -38,7 +38,7 @@ shrink an entire explanatory scene to fit above a lower caption. Keep graphics
 large across the frame; compose or move the caption to another safe band, such
 as below the heading and above the main illustration. Review actual text clashes.
 Backgrounds, screenshots, diagrams and secondary scene material may extend below
-the caption and into the lower canvas, as explicitly requested by Fabian.
+the caption and into the lower canvas, as explicitly requested by the owner.
 Use motivated lateral/bottom-up scene moves; keep text readable during the hold.
 The bottom 35% reference comes from Meta’s Reels ads guide; organic UI varies.
 Never apply blurred text-shadow/filter to captions or inherit it on active words.

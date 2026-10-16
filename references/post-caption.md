@@ -12,10 +12,14 @@ would otherwise have to write alone at posting time.
 
 ## Inputs, in this order
 
-1. **The user's own content rules win.** If the user has a skill for their
-   profile or brand (a brand-voice guide, a content playbook, a caption
-   template), read its caption format, CTA funnel and base hashtags first. It overrides every default below.
-   A caption that ignores the profile's funnel is wrong even when it reads well.
+1. **The user's own content rules win.** Read `~/.cortai/perfil.md` first
+   (see `references/perfil.md`): tone of voice and its examples, default CTA,
+   @ of each network, base hashtags, language, and the Extras section if it
+   points to a brand-voice guide or caption playbook that exists. They override
+   every default below. A caption that ignores the profile's funnel is wrong
+   even when it reads well. **No profile:** neutral copy in Brazilian
+   Portuguese, no handle, brand hashtag or CTA invented, and one line telling
+   the user that `/cortai setup` makes the captions sound like them.
 2. **The corrected cut transcript.** Use the text you fixed for the on-screen
    captions (product names, "IA" instead of "ar"), not the raw Whisper output.
 3. **The hook headline** in `edit-data.json`. The caption's first line carries

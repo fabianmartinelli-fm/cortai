@@ -15,3 +15,6 @@ library/*
 # local tooling
 node_modules/
 .DS_Store
+
+# pacotes gerados por scripts/publicar.sh
+dist/

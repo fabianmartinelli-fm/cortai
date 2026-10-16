@@ -1311,7 +1311,7 @@ The separate `vidro-claro-cinematico` preset uses `references/cinematic.md`.
 Do not apply the classic voice-only/card-only rules to that preset or an explicit
 cinematic revision. User changes to music/SFX/colour override classic defaults.
 
-The @thaismartan reference (`videos/referencias/thaismartan-voz-ia/analise.md`):
+The "voz + cards leves" reference look:
 a single-camera talking head where ALL the rhythm comes from light interface
 cards. The preset's picks: `limpa` · headline `caixa` · captions `minimal` ·
 `cardTheme: "light"` · `zoomCuts` with `zoomMode: "beats"` · `titleCard` on ·
