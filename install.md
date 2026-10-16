@@ -11,7 +11,8 @@ editing, read `SKILL.md`. Always read `helpers/` — that's where the scripts li
 > **The user installs, you verify.** `README.md` gives them one command:
 >
 > ```
-> uv run https://raw.githubusercontent.com/fabianmartinelli-fm/cortai/main/cortai_install.py
+> gh release download -R fabianmartinelli-fm/cortai -p cortai_install.py --clobber
+> uv run cortai_install.py
 > ```
 >
 > That is the supported install and it is the user's action, not yours. If

@@ -1,6 +1,10 @@
 """One-command installer for the Cortaí skill (FM Solutions' fork of Edvid).
 
-    uv run https://raw.githubusercontent.com/fabianmartinelli-fm/cortai/main/cortai_install.py
+    gh release download -R fabianmartinelli-fm/cortai -p cortai_install.py --clobber
+    uv run cortai_install.py
+
+The repository is private (access is sold): log in first with `gh auth login`,
+with the GitHub account that was granted access.
 
 Based on Edvid's installer (Creator Factory, MIT — github.com/fillrochaa/edvid).
 
@@ -112,6 +116,18 @@ def detect_targets(explicit: str | None) -> list[tuple[str, Path]]:
     return targets
 
 
+def github_token() -> str | None:
+    """GH_TOKEN / GITHUB_TOKEN, else whatever `gh auth login` stored."""
+    tok = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if tok:
+        return tok.strip()
+    if shutil.which("gh"):
+        r = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip()
+    return None
+
+
 def fetch_repo(repo: str, ref: str, into: Path, label: str) -> Path | None:
     """Download and unpack `repo` at `ref`. Returns the unpacked directory.
 
@@ -130,8 +146,24 @@ def fetch_repo(repo: str, ref: str, into: Path, label: str) -> Path | None:
         except Exception as e:
             last = e
     else:
-        log(f"  ! não consegui baixar {repo}@{ref}: {last}")
-        return None
+        # The Cortaí repo is private (sold access): the anonymous codeload URL 404s.
+        # Retry through the API with the buyer's own GitHub credentials.
+        token = github_token()
+        if not token:
+            log(f"  ! não consegui baixar {repo}@{ref}: {last}")
+            log("    Repositório privado: faça login com `gh auth login` (com a conta que tem acesso)")
+            log("    ou defina GH_TOKEN, e rode o instalador de novo.")
+            return None
+        try:
+            req = urllib.request.Request(
+                f"https://api.github.com/repos/{repo}/tarball/{ref}",
+                headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
+            with urllib.request.urlopen(req, timeout=120) as r, open(tgz, "wb") as f:
+                shutil.copyfileobj(r, f)
+        except Exception as e:
+            log(f"  ! não consegui baixar {repo}@{ref} nem com o seu login do GitHub: {e}")
+            log("    Confira se a sua conta tem acesso ao repositório.")
+            return None
 
     out = into / label
     out.mkdir(parents=True, exist_ok=True)
@@ -462,8 +494,7 @@ def main() -> None:
                 log("    É um clone git. Um clone limpo é substituído pela versão")
                 log("    publicada; se tiver alterações suas, ele é guardado ao lado.")
                 log("    Rode de novo com --force:")
-                log("      uv run https://raw.githubusercontent.com/fabianmartinelli-fm/"
-                    "cortai/main/cortai_install.py --force")
+                log("      uv run cortai_install.py --force")
         log("=" * 68)
 
     if failed:
