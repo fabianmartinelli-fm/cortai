@@ -5,7 +5,8 @@ trabalho abaixo, e cada projeto mantém a própria licença.
 
 | Projeto | Papel no Cortaí | Licença |
 |---|---|---|
-| [Edvid](https://github.com/fillrochaa/edvid) — Creator Factory | Base da skill: método de edição, helpers, preview, templates Remotion. O Cortaí é um fork adaptado. | MIT |
+| [video-use](https://github.com/browser-use/video-use) — Browser Use | Origem do método de edição por conversa em que o Edvid se baseia. | MIT |
+| Edvid — Creator Factory (o repositório original, `fillrochaa/edvid`, não está mais publicado) | Base da skill: método de edição, helpers, preview, templates Remotion. O Cortaí é um fork adaptado. | MIT |
 | [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) | Trilha sonora com IA, gerada localmente. É instalado à parte, em `~/.cache/cortai/`, e não vem dentro deste repositório. | MIT (código e pesos) |
 | [WhisperX](https://github.com/m-bain/whisperX) | Transcrição com alinhamento por palavra | BSD-2-Clause |
 | [Remotion](https://www.remotion.dev) | Render da Fase 2 (legendas, gráficos, tela dividida) | [Remotion License](https://www.remotion.dev/license) — grátis para pessoas físicas, organizações sem fins lucrativos e empresas com até 3 funcionários. Empresas maiores precisam de uma Company License. |
