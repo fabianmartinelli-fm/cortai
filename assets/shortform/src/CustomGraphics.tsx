@@ -612,8 +612,24 @@ export const SplitScreen: React.FC<{items: SplitInsert[]}> = ({items}) => {
 // y 190-610: above is the platform's top UI, below is the caption on the seam.
 const ACC: string = (editData as {hook?: {accent?: string}}).hook?.accent ?? ACCENT;
 const EXPO = Easing.bezier(0.16, 1, 0.3, 1);
-const ent = (f: number, at: number, dur = 12) =>
-  interpolate(f, [at, at + dur], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: EXPO});
+// Motion grammar. The shapes and lengths follow frame-by-frame measurements of
+// professional motion design, not taste: a landing decelerates, a leaving
+// accelerates, almost nothing bounces, and nothing grows from zero.
+//   LAND   the default entry (12 frames): ~60% of the travel in the first quarter
+//   SNAP   a hero entry (the hub, a title): most of the travel in 4 frames, long tail
+//   LEAVE  an exit: starts slow, peak speed on the last frame, so the cut takes it
+// Entries come DOWN to size (scale 1.06-1.1 -> 1) with opacity as a short helper.
+// A pulse on a tick is 4-7%, and only one thing per beat pulses.
+const LAND = Easing.out(Easing.poly(3));
+const SNAP = EXPO;
+const LEAVE = Easing.in(Easing.poly(2.6));
+const ent = (f: number, at: number, dur = 12, easing = LAND) =>
+  interpolate(f, [at, at + dur], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing});
+// onsets of sibling rows: 2-3 frames apart and uneven (0,3,5,8,10), each move
+// longer than the gap so the tails overlap and the group reads as one gesture
+const stag = (i: number) => Math.round(i * 2.5);
+// a held graphic is never a still: it creeps in 3% over ~5 seconds
+const creep = (f: number) => 1 + Math.min(0.03, f * 0.0002);
 const CARD = '#16181e';
 const LINE = '#2a2e37';
 const MUTED = 'rgba(255,255,255,0.62)';
@@ -649,7 +665,7 @@ const BandGraphic: React.FC<{
   const Comp = GRAPHICS[name];
   if (bare) {
     return (
-      <AbsoluteFill style={{fontFamily, color: '#fff', translate: `0px ${dy}px`}}>
+      <AbsoluteFill style={{fontFamily, color: '#fff', translate: `0px ${dy}px`, scale: String(creep(f)), transformOrigin: `540px ${190 + H / 2}px`}}>
         {Comp ? <Comp f={f} at={at} p={props} H={H} /> : null}
       </AbsoluteFill>
     );
@@ -669,7 +685,9 @@ const BandGraphic: React.FC<{
           backgroundSize: '36px 36px',
         }}
       />
-      {Comp ? <Comp f={f} at={at} p={props} H={H} /> : null}
+      <AbsoluteFill style={{scale: String(creep(f)), transformOrigin: '540px 400px'}}>
+        {Comp ? <Comp f={f} at={at} p={props} H={H} /> : null}
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 };
@@ -681,7 +699,7 @@ const S = (p: GProps, k: string, d: string) => (typeof p[k] === 'string' ? (p[k]
 
 const bubble = (p: number, y: number, side: 'left' | 'right', bg: string): React.CSSProperties => ({
   position: 'absolute', top: y, [side]: 70, opacity: p, translate: `0px ${(1 - p) * 26}px`,
-  scale: String(0.94 + 0.06 * p), transformOrigin: `${side} bottom`, background: bg, borderRadius: 36,
+  scale: String(1.06 - 0.06 * p), transformOrigin: `${side} bottom`, background: bg, borderRadius: 36,
   padding: '26px 40px', fontWeight: 600, fontSize: 46, lineHeight: 1.15, height: 108, boxSizing: 'border-box',
   display: 'flex', alignItems: 'center', gap: 22, boxShadow: '0 14px 40px rgba(0,0,0,0.45)',
 });
@@ -734,7 +752,7 @@ const MontagemG: React.FC<G> = ({f, at, p}) => {
       {inputs.slice(0, 2).map((t, i) => (
         <div key={t} style={{position: 'absolute', left: 60, top: 250 + i * 150, width: 310, height: 104, borderRadius: 28,
           background: '#20232b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44, fontWeight: 600,
-          opacity: ent(f, 3 + i * 5) * (1 - merge), translate: `${merge * 170 - (1 - ent(f, 3 + i * 5)) * 30}px 0px`}}>{t}</div>
+          opacity: ent(f, 3 + stag(i)) * (1 - merge), translate: `${merge * 170 - (1 - ent(f, 3 + stag(i))) * 30}px 0px`}}>{t}</div>
       ))}
       <div style={{position: 'absolute', left: 250 + (1 - merge) * 180, top: 195, width: 580, height: 418, borderRadius: 32, background: CARD,
         border: `2px solid ${LINE}`, boxSizing: 'border-box', padding: '30px 38px', opacity: merge, scale: String(0.95 + 0.05 * merge),
@@ -751,7 +769,7 @@ const MontagemG: React.FC<G> = ({f, at, p}) => {
               {t}
               {miss ? (
                 <div style={{fontSize: 40, fontWeight: 900, color: '#fff', background: ACC, borderRadius: 16, padding: '6px 20px',
-                  opacity: missing, scale: String(0.8 + 0.2 * missing)}}>{missLabel}</div>
+                  opacity: missing, scale: String(1.15 - 0.15 * missing)}}>{missLabel}</div>
               ) : <Check p={ent(f, j + 12 + i * 5, 8)} color="rgba(255,255,255,0.8)" />}
             </div>
           );
@@ -807,7 +825,7 @@ const ChecklistG: React.FC<G> = ({f, at, p}) => {
   return (
     <>
       {rows.map(([t, c], i) => {
-        const p = ent(f, 2 + i * 4);
+        const p = ent(f, 2 + stag(i));
         const d = ent(f, c, 10);
         return (
           <div key={t} style={{position: 'absolute', left: 80, top: 198 + i * 138, width: 920, height: 116, borderRadius: 30, background: CARD,
@@ -816,7 +834,7 @@ const ChecklistG: React.FC<G> = ({f, at, p}) => {
             textDecoration: cross && d > 0.5 ? 'line-through' : 'none'}}>
             <Pop at={c} src="tick.mp3" />
             <div style={{width: 60, height: 60, borderRadius: 30, border: `3px solid ${d > 0 ? ACC : 'rgba(255,255,255,0.4)'}`, boxSizing: 'border-box',
-              background: cross ? 'transparent' : `rgba(255,82,0,${d})`, display: 'flex', alignItems: 'center', justifyContent: 'center', scale: String(1 + 0.12 * Math.sin(Math.PI * d))}}>
+              background: cross ? 'transparent' : `rgba(255,82,0,${d})`, display: 'flex', alignItems: 'center', justifyContent: 'center', scale: String(1 + 0.06 * Math.sin(Math.PI * d))}}>
               {cross ? (
                 <svg width={34} height={34} viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke={ACC} strokeWidth={3.4}
                   strokeLinecap="round" strokeDasharray={40} strokeDashoffset={40 * (1 - d)} /></svg>
@@ -848,7 +866,7 @@ const GradeG: React.FC<G> = ({f, at, p: gp}) => {
         return (
           <div key={i} style={{position: 'absolute', left: 70 + (i % 3) * 320, top: 198 + Math.floor(i / 3) * 140, width: 300, height: 122, borderRadius: 26,
             boxSizing: 'border-box', border: `2px solid ${mid ? ACC : g > 0 ? 'rgba(255,255,255,0.7)' : LINE}`,
-            background: mid ? `rgba(255,82,0,${lit})` : CARD, opacity: p, scale: String((0.9 + 0.1 * p) * (mid ? 1 + 0.07 * Math.sin(Math.PI * lit) : 1)),
+            background: mid ? `rgba(255,82,0,${lit})` : CARD, opacity: p, scale: String((1.1 - 0.1 * p) * (mid ? 1 + 0.07 * Math.sin(Math.PI * lit) : 1)),
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, fontSize: 44, fontWeight: 900}}>
             {mid ? <span style={{opacity: lit}}>{label}</span> : (
               <>
@@ -871,7 +889,7 @@ const CompareG: React.FC<G> = ({f, at, p}) => {
   const sw = ent(f, at('right'), 12);
   const col = (side: {label: string; items: string[]}, i: number) => {
     const on = i === 1 ? sw : 1 - 0.55 * sw;
-    const inP = ent(f, 2 + i * 5, 12);
+    const inP = ent(f, 2 + stag(i), 12);
     return (
       <div key={i} style={{position: 'absolute', left: 60 + i * 490, top: 195, width: 470, height: 415, borderRadius: 30, background: CARD, boxSizing: 'border-box',
         padding: '26px 30px', border: `2px solid ${i === 1 && sw > 0 ? ACC : LINE}`, opacity: inP * (i === 1 ? 0.45 + 0.55 * sw : on),
@@ -959,7 +977,7 @@ const CounterG: React.FC<G> = ({f, at, p}) => {
 // the card is filled and the labels stay readable at phone size.
 const NodesG: React.FC<G> = ({f, at, p, H}) => {
   const br = ((p.branches as {label: string; at: string | number}[]) ?? []).slice(0, 4);
-  const hub = ent(f, 2, 12);
+  const hub = ent(f, 2, 12, SNAP);
   const tall = H > 500;
   const w = tall ? 400 : 300, hgt = tall ? 130 : 100, hw = tall ? 340 : 280, hh = tall ? 190 : 160;
   const cy = 190 + H / 2;
@@ -986,14 +1004,14 @@ const NodesG: React.FC<G> = ({f, at, p, H}) => {
       </svg>
       <div style={{position: 'absolute', left: 540 - hw / 2, top: cy - hh / 2, width: hw, height: hh, borderRadius: 34, background: CARD, border: `2.5px solid ${ACC}`, boxSizing: 'border-box',
         display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: tall ? 58 : 46, fontWeight: 900, lineHeight: 1.05,
-        opacity: hub, scale: String(0.9 + 0.1 * hub), boxShadow: `0 0 50px ${ACC}55`}}>{S(p, 'hub', 'IA')}</div>
+        opacity: hub, scale: String(1.1 - 0.1 * hub), boxShadow: `0 0 50px ${ACC}55`}}>{S(p, 'hub', 'IA')}</div>
       {br.map((b, i) => {
         const [x, y] = pos(i);
         const q = ent(f, at(b.at) + 8, 10);
         return (
           <div key={i} style={{position: 'absolute', left: x, top: y, width: w, height: hgt, borderRadius: 24, background: CARD, border: `2px solid ${LINE}`, boxSizing: 'border-box',
             display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: tall ? 48 : 40, fontWeight: 600, lineHeight: 1.1, padding: '0 14px',
-            opacity: q, scale: String(0.9 + 0.1 * q)}}>
+            opacity: q, scale: String(1.1 - 0.1 * q)}}>
             <Pop at={at(b.at) + 8} />{b.label}
           </div>
         );
@@ -1076,7 +1094,7 @@ const LayoutScreen: React.FC<{items: LayoutItem[]; chapters: Chapter[]}> = ({ite
   const s = active.zoom ?? geo.zoom;
   const src = active.src;
   // a graphic that can grow fills a tall card (pip); the others keep their 420 block
-  const gH = src.startsWith('graphic:') && TALL_GRAPHICS.has(src.slice(8)) && h >= 700 ? Math.min(h - 180, 680) : 420;
+  const gH = src.startsWith('graphic:') && TALL_GRAPHICS.has(src.slice(8)) && h >= 700 ? Math.min(h - 180, 650) : 420;
   return (
     <Sequence from={a} durationInFrames={Math.max(1, b - a)}>
       <AbsoluteFill style={{backgroundColor: '#08080a'}}>
@@ -1116,8 +1134,10 @@ const ChapterTitles: React.FC<{items: Chapter[]; layouts: LayoutItem[]}> = ({ite
   const a = Math.round(c.start * fps) + VIDEO_LAG;
   const b = Math.round(c.end * fps) + VIDEO_LAG;
   const f = frame - a;
-  const p = ent(f, 0, 9);
+  const p = ent(f, 0, 11, SNAP);
   const out = interpolate(frame, [b - 4, b], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  // the title leaves by moving: up through its own mask, accelerating into the cut
+  const lv = interpolate(frame, [b - 7, b], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: LEAVE});
   const title = c.title.toLocaleUpperCase('pt-BR');
   // over the plain camera the title sits on the speaker's forehead: keep it a label
   // (128px), not a banner. Inside a layout window it owns its own dark strip (172px).
@@ -1136,7 +1156,7 @@ const ChapterTitles: React.FC<{items: Chapter[]; layouts: LayoutItem[]}> = ({ite
       ) : null}
       <div style={{position: 'absolute', top: 190, height: size * 1.02, overflow: 'hidden'}}>
         <div style={{position: 'relative', fontFamily: BEBAS, fontSize: size, lineHeight: 1.02, letterSpacing: 1, whiteSpace: 'nowrap',
-          color: `rgba(255,255,255,${1 - 0.45 * strike})`, translate: `0px ${(1 - p) * size * 0.6}px`, opacity: p,
+          color: `rgba(255,255,255,${1 - 0.45 * strike})`, translate: `0px ${(1 - p) * size * 0.6 - lv * size * 1.05}px`, opacity: p, scale: String(1 + (creep(f) - 1) / 2),
           textShadow: '0 6px 30px rgba(0,0,0,0.55)'}}>
           {cut < 0 ? title : (
             <>{title.slice(0, cut)}<span style={{color: ACC}}>{acc}</span>{title.slice(cut + acc.length)}</>

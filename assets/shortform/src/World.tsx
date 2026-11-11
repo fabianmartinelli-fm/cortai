@@ -162,7 +162,7 @@ const PhoneProp: PropFC = ({f, at, p}) => {
                 return (
                   <div key={i} style={{alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: 400, background: me ? ACC : '#fff', color: me ? '#fff' : '#15171c',
                     borderRadius: 26, padding: '18px 24px', fontSize: 36, fontWeight: 600, lineHeight: 1.18, opacity: q, translate: `0px ${(1 - q) * 22}px`,
-                    scale: String(0.92 + 0.08 * q), transformOrigin: me ? 'right bottom' : 'left bottom', boxShadow: '0 4px 14px rgba(0,0,0,0.12)'}}>
+                    scale: String(1.06 - 0.06 * q), transformOrigin: me ? 'right bottom' : 'left bottom', boxShadow: '0 4px 14px rgba(0,0,0,0.12)'}}>
                     <Pop at={at(b.at)} />
                     {b.audio ? (
                       <div style={{display: 'flex', alignItems: 'center', gap: 6, height: 48}}>
@@ -228,7 +228,7 @@ const MonitorProp: PropFC = ({f, at, p}) => {
             background: '#1a1d24', boxShadow: i === active ? `inset 0 0 0 2.5px ${ACC}` : 'none', opacity: i > active && active >= 0 ? 0.5 : 1}}>
             <Pop at={at(s.at)} src="tick.mp3" />
             <div style={{width: 56, height: 56, borderRadius: 28, boxSizing: 'border-box', border: `3px solid ${done[i] > 0 ? ACC : 'rgba(255,255,255,0.35)'}`,
-              background: done[i] > 0 ? ACC : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', scale: String(1 + 0.14 * Math.sin(Math.PI * done[i]))}}>
+              background: done[i] > 0 ? ACC : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', scale: String(1 + 0.07 * Math.sin(Math.PI * done[i]))}}>
               <Check p={done[i]} size={36} />
             </div>
             <div><div style={{fontSize: 42, fontWeight: 600, lineHeight: 1.15}}>{s.text}</div>
@@ -271,7 +271,7 @@ const SheetProp: PropFC = ({f, at, p}) => {
       {total ? (
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '26px 44px 34px', background: `${ACC}1f`, opacity: tp}}>
           <span style={{fontSize: 44, fontWeight: 900}}>{total.label}</span>
-          <span style={{fontSize: 76, fontWeight: 900, color: ACC, scale: String(0.9 + 0.1 * tp), transformOrigin: 'right center'}}>{total.value}</span>
+          <span style={{fontSize: 76, fontWeight: 900, color: ACC, scale: String(1.1 - 0.1 * tp), transformOrigin: 'right center'}}>{total.value}</span>
         </div>
       ) : null}
     </div>

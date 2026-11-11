@@ -232,7 +232,7 @@ company name or none.
   the cards; `stackedOffsetY` −0.062 for stacked), `pip` → 0.63.
 - A window with an overlapping chapter starts its graphic card at y 330, without
   one at y 70. Graphics are authored for a 1080×420 block and centred in the card;
-  `nodes` in a `pip` grows to a 680px block.
+  `nodes` in a `pip` grows to a 650px block.
 - `splitInserts` (the older tela dividida) still works and takes the same
   `graphic:` sources, `cues` and `props`. Do not mix it with `layouts` in one video.
 
@@ -284,8 +284,33 @@ verify the tags and say the picture comparison was not possible.
 
 A beat that none of these fits gets a new component in `CustomGraphics.tsx`,
 written to the same contract: `{f, at, p}`, content inside x 60–1020 and
-y 190–610, texts from `p` with defaults, steps on `at(cue)`, entries expo-out,
-text at 40px or more. Then add its row here.
+y 190–610, texts from `p` with defaults, steps on `at(cue)`, text at 40px or
+more, and the motion grammar below. Then add its row here.
+
+**Motion grammar** (the helpers at the top of the graphics section of
+`CustomGraphics.tsx`). The numbers come from frame-by-frame measurement of
+professional motion design, and a component that ignores them is what reads as
+machine-made:
+
+- **A landing decelerates.** `ent(f, at)` is the entry: 12 frames, most of the
+  travel in the first quarter. The one hero of a graphic (a hub, a title, a
+  number) takes `SNAP`: nearly there in 4 frames, then a long tail. Fades run
+  about 6 frames and never carry an entry alone.
+- **Nothing grows from zero.** An element arrives by coming DOWN to size
+  (scale 1.06–1.1 → 1) or by moving in from 20–50px away, with opacity as a
+  helper. `0.9 → 1` with a fade is the default to avoid.
+- **A leaving accelerates** (`LEAVE`): slow start, peak speed on the last
+  frame, so the cut takes it. Exits move; they do not fade. Most graphics need
+  no exit, because the window ends on a hard cut.
+- **Siblings arrive 2–3 frames apart, unevenly** (`stag(i)`: 0, 3, 5, 8, 10),
+  each move longer than the gap. A fixed 4- or 5-frame delay reads as a list
+  loading.
+- **Almost nothing bounces.** A pulse on a tick is 4–7%, one thing per beat. At
+  most one visible spring in a whole video.
+- **No dead frame.** A held graphic creeps (`creep(f)`: 3% over about 5
+  seconds; the wrapper applies it to every library graphic). A component that
+  holds for more than a second between two cues keeps one thing alive of its
+  own: a caret, a light, a slow drift.
 
 ## Screen recordings — the real page, used like a person would
 
