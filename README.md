@@ -91,12 +91,38 @@ tempo.
 
 ### Fluxo
 
+**Um comando, vídeo pronto.** `/cortai edite esse vídeo` com o arquivo na mesma
+mensagem faz tudo sozinho: corta, trata cor e voz, escolhe estilo, monta
+legenda, títulos e gráficos, gera a trilha, mixa e escreve a legenda da
+postagem. Sem etapas para aprovar. No fim, o Cortaí diz o que escolheu, o que
+mediu e o que não conseguiu conferir.
+
+Quer decidir cada passo? Peça: "quero aprovar o corte", "abre o painel" ou
+`/cortai manual`. O fluxo por fases abaixo continua igual.
+
+**Não quer aparecer?** Mande só o áudio da narração. O Cortaí monta o vídeo
+inteiro com um cenário 3D e objetos que contam a história.
+
 | | O que faz |
 |---|---|
 | **Fase 0 — Roteiro** (opcional) | `/cortai roteiro [tema]` pesquisa um tema em alta e escreve o roteiro em texto corrido, pronto para o teleprompter do celular. |
 | **Fase 1 — Corte e cor** | Transcrição local com alinhamento por palavra, melhores tomadas por trecho, cortes no silêncio com J-cut, nivelamento de voz, detecção automática de perfil (normal ou LOG) e estabilização de luz. Sai o `cut.mp4` para você aprovar. |
 | **Fase 2 — Visual** | Legenda animada, headline de capa, câmera dinâmica (zoom nos cortes e aproximação lenta), efeitos, gráficos, palavras atrás de você, efeitos sonoros e trilha com IA. |
 | **Fase 3 — Postagem** | Legenda de Instagram, TikTok, YouTube Shorts (com título) e LinkedIn, hashtags e palavras-chave, para editar e copiar na aba Postagem. |
+
+### Novidades da versão 2.1.0
+
+- Modo automático: um comando, sem etapas de aprovação.
+- Layouts de tela: painel de gráfico com você em um card, alternando com a
+  câmera cheia.
+- Títulos de capítulo e legenda de seleção (uma palavra destacada por frase).
+- Biblioteca de 10 gráficos animados que acompanham o que você fala: conversa,
+  lista, comparação, contador, fluxo e outros.
+- Vídeo sem rosto a partir de um áudio.
+- Gravação automática de tela de um site público, para mostrar a página de
+  verdade.
+- Movimento e som ajustados por medição, e conferência por número antes da
+  entrega.
 
 ### Efeitos cinematográficos
 
@@ -206,7 +232,7 @@ opção, o Cortaí instala na primeira vez que você pedir trilha.
 ou uma URL, que é o que o comando do e-mail usa:
 
 ```bash
-uv run --script cortai_install.py --pacote cortai-2.0.0.tar.gz
+uv run --script cortai_install.py --pacote cortai-2.1.0.tar.gz
 ```
 
 `scripts/publicar.sh` gera esse tarball (`git archive` do HEAD) e o publica no
@@ -224,7 +250,8 @@ Rode os dois comandos do passo 3 de novo.
 2. Chame `/cortai` e mande os vídeos na mesma mensagem: arraste os arquivos,
    cole os caminhos ou indique a pasta. Pode ser um take só ou todos os que você
    gravou, na ordem da história.
-3. O painel abre sozinho. Em poucos minutos o corte aparece para você aprovar.
+3. O Cortaí edita sozinho e entrega o `final.mp4`. Para acompanhar e aprovar
+   cada fase no painel, diga "abre o painel" ou use `/cortai manual`.
 
 Tudo o que é gerado vai para a subpasta `edit/`. Seus arquivos originais não são
 tocados.
