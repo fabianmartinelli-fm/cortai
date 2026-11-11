@@ -25,8 +25,12 @@ import {
   spring,
 } from 'remotion';
 import {loadFont} from '@remotion/google-fonts/Poppins';
+import {loadFont as loadBebas} from '@remotion/google-fonts/BebasNeue';
+import {loadFont as loadInterCG} from '@remotion/google-fonts/Inter';
+import {fitText} from '@remotion/layout-utils';
 import {Sfx, DynamicVideo, cameraAt} from './Main';
 import {PresetBackdrop, ACCENT} from './Stage';
+import {World} from './World';
 import type {Scene} from './Stage';
 import editData from '../public/edit-data.json';
 import personData from '../public/person_box.json';
@@ -44,7 +48,28 @@ type SplitInsert = {
   fit?: 'cover' | 'contain';
   bandH?: number;
   layout?: 'top' | 'bottom';
+  // src "graphic:<name>" draws a bespoke band graphic; cues are absolute seconds
+  // on the cut timeline (the spoken word each step lands on)
+  cues?: Record<string, number>;
+  props?: Record<string, unknown>;
 };
+type FollowCtaData = {start: number; end: number; at: number};
+// LAYOUTS — the speaker in a rounded card with a graphic panel above ("panel")
+// or as a small card under a full-height graphic ("pip"). Windows start and end
+// ON take cuts, like splitInserts. `src` = "graphic:<name>" or an image/video.
+type LayoutItem = {
+  layout: 'panel' | 'pip';
+  src: string;
+  start: number;
+  end: number;
+  cues?: Record<string, number>;
+  props?: Record<string, unknown>;
+  fit?: 'cover' | 'contain';
+  zoom?: number; // speaker scale inside the card
+  focusY?: number; // SOURCE y that lands at the top of the card
+};
+// CHAPTER TITLES — eyebrow + condensed headline at the top, one per beat.
+type Chapter = {start: number; end: number; title: string; eyebrow?: string; accent?: string; strike?: boolean};
 
 // Two variants of one idea — both PIN THE FACE to a fixed region and give the
 // rest of the frame to the image:
@@ -75,19 +100,28 @@ type CutFlash = {
 };
 
 export const CustomGraphics: React.FC = () => {
-  const d = editData as {
+  const d = editData as unknown as {
     splitInserts?: SplitInsert[];
     transitions?: CutFlash[];
     hookScrim?: HookScrimData;
     sceneTexts?: SceneText[];
+    followCta?: FollowCtaData;
+    layouts?: LayoutItem[];
+    chapters?: Chapter[];
+    world?: unknown;
   };
   const splits = d.splitInserts ?? [];
   const flashes = (d.transitions ?? []).filter((t) => t.kind !== 'mask');
   const masks = (d.transitions ?? []).filter((t) => t.kind === 'mask');
   return (
     <>
+      {/* faceless video: the world covers the base picture (World.tsx) */}
+      {d.world ? <World /> : null}
       {d.hookScrim ? <HookScrim {...d.hookScrim} /> : null}
       {splits.length ? <SplitScreen items={splits} /> : null}
+      {d.layouts?.length ? <LayoutScreen items={d.layouts} chapters={d.chapters ?? []} /> : null}
+      {d.chapters?.length ? <ChapterTitles items={d.chapters} /> : null}
+      {d.followCta ? <FollowCta {...d.followCta} /> : null}
       {(d.sceneTexts ?? []).map((t, i) => (
         <SceneTextCard key={i} {...t} />
       ))}
@@ -471,7 +505,9 @@ const SplitFrame: React.FC<{
   progress: number;
   layout: 'top' | 'bottom';
   baseStartFrame: number;
-}> = ({src, bandH, fit, progress, layout, baseStartFrame}) => {
+  cues?: Record<string, number>;
+  gprops?: Record<string, unknown>;
+}> = ({src, bandH, fit, progress, layout, baseStartFrame, cues, gprops}) => {
   // slow Ken-Burns so the band is not a dead still
   const artScale = 1 + 0.03 * progress;
   const {zoom, focusY} = LAYOUT[layout];
@@ -497,7 +533,9 @@ const SplitFrame: React.FC<{
       </div>
 
       <div style={{position: 'absolute', left: 0, top: bandTop, width: 1080, height: bandH, overflow: 'hidden'}}>
-        {/\.(mp4|mov|webm)$/i.test(src) ? (
+        {src.startsWith('graphic:') ? (
+          <BandGraphic name={src.slice(8)} cues={cues ?? {}} baseStartFrame={baseStartFrame} props={gprops} />
+        ) : /\.(mp4|mov|webm)$/i.test(src) ? (
           <Video
             src={staticFile(src)}
             muted
@@ -560,8 +598,552 @@ export const SplitScreen: React.FC<{items: SplitInsert[]}> = ({items}) => {
         layout={active.layout ?? 'top'}
         progress={clamp((frame - a) / Math.max(1, b - a), 0, 1)}
         baseStartFrame={a}
+        cues={active.cues}
+        gprops={active.props}
       />
     </Sequence>
+  );
+};
+
+// ============ BAND GRAPHICS (bespoke, data-driven) ============================
+// Motion graphics drawn inside the split band (1080 x bandH). Selected with
+// splitInserts[].src = "graphic:<name>"; every step lands on a spoken word given
+// in splitInserts[].cues (absolute seconds). Essential content stays inside
+// y 190-610: above is the platform's top UI, below is the caption on the seam.
+const ACC: string = (editData as {hook?: {accent?: string}}).hook?.accent ?? ACCENT;
+const EXPO = Easing.bezier(0.16, 1, 0.3, 1);
+const ent = (f: number, at: number, dur = 12) =>
+  interpolate(f, [at, at + dur], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: EXPO});
+const CARD = '#16181e';
+const LINE = '#2a2e37';
+const MUTED = 'rgba(255,255,255,0.62)';
+
+const Check: React.FC<{p: number; size?: number; color?: string}> = ({p, size = 44, color = '#fff'}) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" style={{display: 'block', flexShrink: 0}}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke={color} strokeWidth={3} strokeLinecap="round"
+      strokeLinejoin="round" strokeDasharray={22} strokeDashoffset={22 * (1 - p)} />
+  </svg>
+);
+
+const Pop: React.FC<{at: number; src?: string; volume?: number}> = ({at, src = 'pop.mp3', volume = 0.12}) => (
+  <Sequence from={Math.max(0, at)} layout="none">
+    <Sfx src={src} volume={volume} />
+  </Sequence>
+);
+
+// Library names (aliases keep older edits working): chat · checklist ·
+// assemble (montagem) · approve (aprovacao) · grid (grade). Texts come from
+// `props` (see each component's defaults); `bare` drops the backdrop and `dy`
+// shifts the content, so the same graphic lives in a split band or a panel.
+type GProps = Record<string, unknown>;
+const BandGraphic: React.FC<{
+  name: string; cues: Record<string, number>; baseStartFrame: number; props?: GProps; bare?: boolean; dy?: number;
+}> = ({name: rawName, cues, baseStartFrame, props = {}, bare, dy = 0}) => {
+  const f = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const name = ({montagem: 'assemble', aprovacao: 'approve', grade: 'grid'} as Record<string, string>)[rawName] ?? rawName;
+  // local frame of a cue, 2 frames early so the motion lands WITH the syllable.
+  // A cue is a named key of `cues` or a number of seconds given inline in props.
+  const at = (k: string | number) =>
+    Math.max(2, Math.round((typeof k === 'number' ? k : cues[k] ?? 0) * fps) + VIDEO_LAG - baseStartFrame - 2);
+  const Comp = GRAPHICS[name];
+  if (bare) {
+    return (
+      <AbsoluteFill style={{fontFamily, color: '#fff', translate: `0px ${dy}px`}}>
+        {Comp ? <Comp f={f} at={at} p={props} /> : null}
+      </AbsoluteFill>
+    );
+  }
+  return (
+    <AbsoluteFill
+      style={{
+        fontFamily,
+        color: '#fff',
+        background: 'radial-gradient(120% 90% at 50% 0%, #1b1e25 0%, #0a0a0c 72%)',
+      }}
+    >
+      <AbsoluteFill
+        style={{
+          opacity: 0.5,
+          backgroundImage: 'radial-gradient(rgba(255,255,255,0.09) 1.5px, transparent 1.5px)',
+          backgroundSize: '36px 36px',
+        }}
+      />
+      {Comp ? <Comp f={f} at={at} p={props} /> : null}
+    </AbsoluteFill>
+  );
+};
+type G = {f: number; at: (k: string | number) => number; p: GProps};
+const S = (p: GProps, k: string, d: string) => (typeof p[k] === 'string' ? (p[k] as string) : d);
+
+const bubble = (p: number, y: number, side: 'left' | 'right', bg: string): React.CSSProperties => ({
+  position: 'absolute', top: y, [side]: 70, opacity: p, translate: `0px ${(1 - p) * 26}px`,
+  scale: String(0.94 + 0.06 * p), transformOrigin: `${side} bottom`, background: bg, borderRadius: 36,
+  padding: '26px 40px', fontWeight: 600, fontSize: 46, lineHeight: 1.15, height: 108, boxSizing: 'border-box',
+  display: 'flex', alignItems: 'center', gap: 22, boxShadow: '0 14px 40px rgba(0,0,0,0.45)',
+});
+
+// "o cliente manda uma mensagem, depois um áudio... alguém precisa perguntar de novo"
+// props: {message, reply} — the client's text bubble and the company's question
+const ChatG: React.FC<G> = ({f, at, p}) => {
+  const m = at('msg'), a = at('audio'), q = at('ask');
+  const played = clamp((f - a) / 80, 0, 1);
+  return (
+    <>
+      <Pop at={m} /><Pop at={a} /><Pop at={q} src="ui-pop.mp3" />
+      <div style={bubble(ent(f, m), 200, 'left', '#20232b')}>{S(p, 'message', 'Preciso de um orçamento')}</div>
+      <div style={bubble(ent(f, a), 332, 'left', '#20232b')}>
+        <div style={{width: 0, height: 0, borderLeft: '30px solid #fff', borderTop: '19px solid transparent', borderBottom: '19px solid transparent'}} />
+        <div style={{display: 'flex', alignItems: 'center', gap: 7, height: 60}}>
+          {Array.from({length: 24}, (_, i) => {
+            const h = 14 + 44 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.6 + 1));
+            return <div key={i} style={{width: 8, height: h, borderRadius: 4, background: i / 24 < played ? ACC : 'rgba(255,255,255,0.4)'}} />;
+          })}
+        </div>
+      </div>
+      <div style={{...bubble(ent(f, q - 16), 474, 'right', ACC), fontWeight: 900}}>
+        {f >= q ? S(p, 'reply', 'Qual é o prazo?') : (
+          <div style={{display: 'flex', gap: 12, padding: '0 10px'}}>
+            {[0, 1, 2].map((i) => (
+              <div key={i} style={{width: 18, height: 18, borderRadius: 9, background: '#fff', opacity: 0.45 + 0.55 * Math.abs(Math.sin((f - i * 4) * 0.28))}} />
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
+};
+
+// "junta o pedido, aponta o que está faltando e prepara um rascunho"
+// props: {inputs: [a, b], title, titleAfter, rows: [x, y, z], missing} — the
+// last row is the one flagged as missing
+const MontagemG: React.FC<G> = ({f, at, p}) => {
+  const inputs = (p.inputs as string[]) ?? ['Mensagem', 'Áudio'];
+  const rows = (p.rows as string[]) ?? ['Item', 'Quantidade', 'Prazo'];
+  const missLabel = S(p, 'missing', 'faltando');
+  const j = at('junta'), m = at('falta'), r = at('rascunho');
+  const merge = ent(f, j, 14);
+  const missing = ent(f, m, 10);
+  const draft = ent(f, r, 16);
+  return (
+    <>
+      <Pop at={j} src="whoosh.mp3" volume={0.09} /><Pop at={m} src="ui-pop.mp3" /><Pop at={r} />
+      {inputs.slice(0, 2).map((t, i) => (
+        <div key={t} style={{position: 'absolute', left: 60, top: 250 + i * 150, width: 310, height: 104, borderRadius: 28,
+          background: '#20232b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44, fontWeight: 600,
+          opacity: ent(f, 3 + i * 5) * (1 - merge), translate: `${merge * 170 - (1 - ent(f, 3 + i * 5)) * 30}px 0px`}}>{t}</div>
+      ))}
+      <div style={{position: 'absolute', left: 250 + (1 - merge) * 180, top: 195, width: 580, height: 418, borderRadius: 32, background: CARD,
+        border: `2px solid ${LINE}`, boxSizing: 'border-box', padding: '30px 38px', opacity: merge, scale: String(0.95 + 0.05 * merge),
+        boxShadow: '0 18px 50px rgba(0,0,0,0.5)'}}>
+        <div style={{fontSize: 40, fontWeight: 600, color: MUTED, letterSpacing: 1}}>{f >= r ? S(p, 'titleAfter', 'Rascunho') : S(p, 'title', 'Pedido')}</div>
+        <div style={{height: 5, borderRadius: 3, background: ACC, width: `${draft * 100}%`, marginTop: 10, marginBottom: 14}} />
+        {rows.slice(0, 3).map((t, i) => {
+          const p = ent(f, j + 6 + i * 5, 10);
+          const miss = i === 2;
+          return (
+            <div key={t} style={{height: 88, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 46, fontWeight: 600,
+              opacity: p, translate: `0px ${(1 - p) * 14}px`, borderRadius: 18, padding: '0 18px', margin: '0 -18px',
+              background: miss ? `rgba(255,82,0,${0.16 * missing})` : 'transparent'}}>
+              {t}
+              {miss ? (
+                <div style={{fontSize: 40, fontWeight: 900, color: '#fff', background: ACC, borderRadius: 16, padding: '6px 20px',
+                  opacity: missing, scale: String(0.8 + 0.2 * missing)}}>{missLabel}</div>
+              ) : <Check p={ent(f, j + 12 + i * 5, 8)} color="rgba(255,255,255,0.8)" />}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+};
+
+// "a pessoa revisa os valores e aprova antes de mandar para o cliente"
+// props: {title, currency, button: [before, pressed, sent]}
+const AprovacaoG: React.FC<G> = ({f, at, p}) => {
+  const btn = (p.button as string[]) ?? ['Aprovar', 'Aprovado', 'Enviado'];
+  const v = at('valores'), a = at('aprova'), c = at('cliente');
+  const on = ent(f, 2, 12);
+  const press = ent(f, a, 10);
+  const dip = 1 - 0.06 * Math.sin(Math.PI * clamp((f - a) / 8, 0, 1));
+  return (
+    <>
+      <Pop at={v} src="tick.mp3" /><Pop at={a} src="click.mp3" volume={0.14} /><Pop at={c} src="ui-pop.mp3" />
+      <div style={{position: 'absolute', left: 80, top: 190, width: 920, height: 425, borderRadius: 32, background: CARD, border: `2px solid ${LINE}`,
+        boxSizing: 'border-box', padding: '28px 40px', opacity: on, translate: `0px ${(1 - on) * 22}px`, boxShadow: '0 18px 50px rgba(0,0,0,0.5)'}}>
+        <div style={{fontSize: 40, fontWeight: 600, color: MUTED, marginBottom: 8}}>{S(p, 'title', 'Rascunho do orçamento')}</div>
+        {[330, 410, 280].map((w, i) => (
+          <div key={i} style={{height: 76, display: 'flex', alignItems: 'center', gap: 18, borderTop: `2px solid ${LINE}`}}>
+            <div style={{width: w, height: 24, borderRadius: 12, background: LINE}} />
+            <div style={{flex: 1}} />
+            <div style={{fontSize: 42, fontWeight: 600, color: MUTED}}>{S(p, 'currency', 'R$')}</div>
+            <div style={{width: 130, height: 24, borderRadius: 12, background: 'rgba(255,255,255,0.35)'}} />
+            <Check p={ent(f, v + i * 6, 8)} color={ACC} />
+          </div>
+        ))}
+        <div style={{position: 'absolute', right: 40, bottom: 26, height: 84, padding: '0 44px', borderRadius: 42, display: 'flex', alignItems: 'center', gap: 14,
+          fontSize: 44, fontWeight: 900, scale: String(dip), border: `3px solid ${ACC}`, boxSizing: 'border-box',
+          background: `rgba(255,82,0,${press})`, color: '#fff'}}>
+          {f >= c ? btn[2] : f >= a ? btn[1] : btn[0]}
+          {f >= a ? <Check p={ent(f, a + 2, 8)} size={46} /> : null}
+        </div>
+      </div>
+    </>
+  );
+};
+
+// "teste com alguns pedidos, veja se ficou mais rápido, confira as informações"
+// props: {items: [{text, at}]} — up to 3 rows, `at` in seconds or a cues key
+const ChecklistG: React.FC<G> = ({f, at, p}) => {
+  const items = (p.items as {text: string; at: string | number}[]) ?? [
+    {text: 'Testar com alguns pedidos', at: 'teste'}, {text: 'Ficou mais rápido?', at: 'rapido'}, {text: 'Informações certas?', at: 'certas'}];
+  const rows: [string, number][] = items.slice(0, 3).map((it) => [it.text, at(it.at)]);
+  return (
+    <>
+      {rows.map(([t, c], i) => {
+        const p = ent(f, 2 + i * 4);
+        const d = ent(f, c, 10);
+        return (
+          <div key={t} style={{position: 'absolute', left: 80, top: 198 + i * 138, width: 920, height: 116, borderRadius: 30, background: CARD,
+            border: `2px solid ${d > 0 ? ACC : LINE}`, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 28, padding: '0 34px',
+            fontSize: 46, fontWeight: 600, opacity: p * (0.6 + 0.4 * d), translate: `0px ${(1 - p) * 20}px`}}>
+            <Pop at={c} src="tick.mp3" />
+            <div style={{width: 60, height: 60, borderRadius: 30, border: `3px solid ${d > 0 ? ACC : 'rgba(255,255,255,0.4)'}`, boxSizing: 'border-box',
+              background: `rgba(255,82,0,${d})`, display: 'flex', alignItems: 'center', justifyContent: 'center', scale: String(1 + 0.12 * Math.sin(Math.PI * d))}}>
+              <Check p={d} size={38} />
+            </div>
+            {t}
+          </div>
+        );
+      })}
+    </>
+  );
+};
+
+// "começar com um projeto pequeno e descobrir o que já ajuda de verdade na rotina"
+// props: {label} — the one tile that lights up first
+const GradeG: React.FC<G> = ({f, at, p: gp}) => {
+  const label = S(gp, 'label', 'Orçamento');
+  const s = at('pequeno'), a = at('ajuda');
+  const lit = ent(f, s, 12);
+  const order = [1, 3, 5, 7, 0, 2, 6, 8];
+  return (
+    <>
+      <Pop at={s} /><Pop at={a} src="ui-pop.mp3" />
+      {Array.from({length: 9}, (_, i) => {
+        const p = ent(f, 2 + i * 2, 10);
+        const mid = i === 4;
+        const k = order.indexOf(i);
+        const g = mid ? 0 : ent(f, a + k * 3, 10);
+        return (
+          <div key={i} style={{position: 'absolute', left: 70 + (i % 3) * 320, top: 198 + Math.floor(i / 3) * 140, width: 300, height: 122, borderRadius: 26,
+            boxSizing: 'border-box', border: `2px solid ${mid ? ACC : g > 0 ? 'rgba(255,255,255,0.7)' : LINE}`,
+            background: mid ? `rgba(255,82,0,${lit})` : CARD, opacity: p, scale: String((0.9 + 0.1 * p) * (mid ? 1 + 0.07 * Math.sin(Math.PI * lit) : 1)),
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, fontSize: 44, fontWeight: 900}}>
+            {mid ? <span style={{opacity: lit}}>{label}</span> : (
+              <>
+                <div style={{width: 150 - (i % 2) * 40, height: 22, borderRadius: 11, background: g > 0 ? 'rgba(255,255,255,0.45)' : LINE}} />
+                {g > 0 ? <Check p={g} size={40} /> : null}
+              </>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+};
+
+// "antes × depois": two columns; on cue `right` the left one dims and the right one lights up
+// props: {left: {label, items[3]}, right: {label, items[3]}}
+const CompareG: React.FC<G> = ({f, at, p}) => {
+  const L = (p.left as {label: string; items: string[]}) ?? {label: 'Antes', items: []};
+  const R = (p.right as {label: string; items: string[]}) ?? {label: 'Depois', items: []};
+  const sw = ent(f, at('right'), 12);
+  const col = (side: {label: string; items: string[]}, i: number) => {
+    const on = i === 1 ? sw : 1 - 0.55 * sw;
+    const inP = ent(f, 2 + i * 5, 12);
+    return (
+      <div key={i} style={{position: 'absolute', left: 60 + i * 490, top: 195, width: 470, height: 415, borderRadius: 30, background: CARD, boxSizing: 'border-box',
+        padding: '26px 30px', border: `2px solid ${i === 1 && sw > 0 ? ACC : LINE}`, opacity: inP * (i === 1 ? 0.45 + 0.55 * sw : on),
+        translate: `0px ${(1 - inP) * 22}px`, scale: String(i === 1 ? 0.97 + 0.03 * sw : 1)}}>
+        <div style={{fontSize: 30, fontWeight: 600, letterSpacing: 4, color: i === 1 ? ACC : MUTED, marginBottom: 14}}>{side.label.toUpperCase()}</div>
+        {side.items.slice(0, 3).map((t, k) => {
+          const q = i === 1 ? ent(f, at('right') + 4 + k * 5, 10) : 1;
+          return (
+            <div key={k} style={{height: 100, display: 'flex', alignItems: 'center', gap: 16, fontSize: 40, fontWeight: 600, lineHeight: 1.12,
+              borderTop: `2px solid ${LINE}`, opacity: i === 1 ? 0.35 + 0.65 * q : 1}}>
+              {i === 1 ? <Check p={q} size={40} color={ACC} /> : <div style={{width: 26, height: 5, borderRadius: 3, background: 'rgba(255,255,255,0.4)', flexShrink: 0}} />}
+              {t}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+  return <><Pop at={at('right')} src="swoosh-soft.mp3" volume={0.09} />{[L, R].map(col)}</>;
+};
+
+// a tilted wall of tiles drifting past ("50 horas de curso", "milhares de pedidos") with a counter pill
+// props: {images?: string[], label, count: {to, prefix?, suffix?}} + cue `count`
+const fmt = (n: number) => Math.round(n).toLocaleString('pt-BR');
+const WallG: React.FC<G> = ({f, at, p}) => {
+  const imgs = (p.images as string[]) ?? [];
+  const cnt = p.count as {to: number; prefix?: string; suffix?: string} | undefined;
+  const c = interpolate(f, [at('count'), at('count') + 28], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic)});
+  const inP = ent(f, 2, 14);
+  return (
+    <>
+      <Pop at={at('count')} src="tick.mp3" />
+      <div style={{position: 'absolute', left: 60, top: 190, width: 960, height: 420, overflow: 'hidden', borderRadius: 26, perspective: 900, opacity: inP}}>
+        <div style={{position: 'absolute', left: -120, top: -150 - f * 0.9, width: 1200, display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 14,
+          transform: 'rotateX(34deg) rotateZ(-9deg) scale(1.15)', transformOrigin: '50% 40%'}}>
+          {Array.from({length: 54}, (_, i) => (
+            <div key={i} style={{height: 112, borderRadius: 12, overflow: 'hidden', background: `linear-gradient(135deg, #2a2e37, #1a1d24 ${40 + (i * 37) % 50}%)`,
+              boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,0.07)'}}>
+              {imgs.length ? <Img src={staticFile(imgs[i % imgs.length])} style={{width: '100%', height: '100%', objectFit: 'cover'}} /> : (
+                <div style={{margin: 14, height: 10, width: `${40 + (i * 53) % 45}%`, borderRadius: 5, background: 'rgba(255,255,255,0.16)'}} />
+              )}
+            </div>
+          ))}
+        </div>
+        <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,12,15,0.85) 0%, rgba(12,12,15,0) 30%, rgba(12,12,15,0) 55%, rgba(12,12,15,0.92) 100%)'}} />
+      </div>
+      {cnt ? (
+        <div style={{position: 'absolute', left: 60, right: 60, top: 500, display: 'flex', justifyContent: 'center'}}>
+          <div style={{background: '#0b0b0e', borderRadius: 22, padding: '12px 30px', display: 'flex', alignItems: 'baseline', gap: 16, boxShadow: `inset 0 0 0 2px ${ACC}`,
+            opacity: ent(f, at('count') - 4, 8)}}>
+            <span style={{fontSize: 68, fontWeight: 900, color: ACC, fontVariantNumeric: 'tabular-nums'}}>{cnt.prefix ?? ''}{fmt(cnt.to * c)}{cnt.suffix ?? ''}</span>
+            <span style={{fontSize: 40, fontWeight: 600}}>{S(p, 'label', '')}</span>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+};
+
+// one number the speaker says, counting up to its value
+// props: {to, prefix?, suffix?, label, eyebrow?} + cue `count`
+const CounterG: React.FC<G> = ({f, at, p}) => {
+  const a = at('count');
+  const c = interpolate(f, [a, a + 30], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic)});
+  const land = ent(f, a + 30, 10);
+  const inP = ent(f, 2, 12);
+  return (
+    <div style={{position: 'absolute', left: 60, top: 190, width: 960, height: 420, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+      opacity: inP, translate: `0px ${(1 - inP) * 20}px`}}>
+      <Pop at={a} src="tick.mp3" /><Pop at={a + 30} src="impact.mp3" volume={0.1} />
+      {p.eyebrow ? <div style={{fontSize: 32, fontWeight: 600, letterSpacing: 6, color: MUTED}}>{S(p, 'eyebrow', '').toUpperCase()}</div> : null}
+      {/* sized by the FINAL string so it never wraps or grows while counting (Poppins 900 ≈ 0.66em per glyph) */}
+      <div style={{fontSize: Math.min(190, 940 / (0.66 * (S(p, 'prefix', '') + fmt((p.to as number) ?? 0) + S(p, 'suffix', '')).length)), fontWeight: 900, lineHeight: 1.1,
+        whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: '#fff', scale: String(1 + 0.04 * Math.sin(Math.PI * land))}}>
+        <span style={{color: ACC}}>{S(p, 'prefix', '')}</span>{fmt(((p.to as number) ?? 0) * c)}<span style={{color: ACC}}>{S(p, 'suffix', '')}</span>
+      </div>
+      <div style={{fontSize: 46, fontWeight: 600, color: MUTED, marginTop: 4}}>{S(p, 'label', '')}</div>
+    </div>
+  );
+};
+
+// a hub and up to four branches, each drawn on its word: line first, then the card
+// props: {hub, branches: [{label, at}]}
+const NODE_POS = [[60, 195], [720, 195], [60, 510], [720, 510]];
+const NodesG: React.FC<G> = ({f, at, p}) => {
+  const br = ((p.branches as {label: string; at: string | number}[]) ?? []).slice(0, 4);
+  const hub = ent(f, 2, 12);
+  return (
+    <>
+      <svg width={1080} height={750} style={{position: 'absolute', left: 0, top: 0}}>
+        {br.map((b, i) => {
+          const [x, y] = NODE_POS[i];
+          const d = ent(f, at(b.at), 12);
+          const x1 = i % 2 ? 660 : 420, y1 = 402, x2 = i % 2 ? x : x + 300, y2 = y + 50;
+          const len = Math.abs(x2 - x1) + Math.abs(y2 - y1) + 40;
+          return <path key={i} d={`M${x1} ${y1} H${(x1 + x2) / 2} V${y2} H${x2}`} fill="none" stroke={ACC} strokeWidth={4} strokeLinecap="round"
+            strokeDasharray={len} strokeDashoffset={len * (1 - d)} style={{filter: `drop-shadow(0 0 8px ${ACC})`}} />;
+        })}
+      </svg>
+      <div style={{position: 'absolute', left: 400, top: 322, width: 280, height: 160, borderRadius: 34, background: CARD, border: `2.5px solid ${ACC}`, boxSizing: 'border-box',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 46, fontWeight: 900, lineHeight: 1.05,
+        opacity: hub, scale: String(0.9 + 0.1 * hub), boxShadow: `0 0 50px ${ACC}55`}}>{S(p, 'hub', 'IA')}</div>
+      {br.map((b, i) => {
+        const [x, y] = NODE_POS[i];
+        const q = ent(f, at(b.at) + 8, 10);
+        return (
+          <div key={i} style={{position: 'absolute', left: x, top: y, width: 300, height: 100, borderRadius: 24, background: CARD, border: `2px solid ${LINE}`, boxSizing: 'border-box',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 38, fontWeight: 600, lineHeight: 1.1, padding: '0 14px',
+            opacity: q, scale: String(0.9 + 0.1 * q)}}>
+            <Pop at={at(b.at) + 8} />{b.label}
+          </div>
+        );
+      })}
+    </>
+  );
+};
+
+// the CTA acted out: the keyword typed in a comment box, sent, then the DM arriving
+// props: {keyword, placeholder?, dm} + cues `type`, `send`, `dm`
+const CommentG: React.FC<G> = ({f, at, p}) => {
+  const kw = S(p, 'keyword', 'QUERO');
+  const t = at('type'), s = at('send'), m = at('dm');
+  const n = Math.max(0, Math.min(kw.length, Math.floor((f - t) / 3)));
+  const sent = ent(f, s, 10);
+  const dm = ent(f, m, 12);
+  const inP = ent(f, 2, 12);
+  return (
+    <>
+      <Pop at={s} src="click.mp3" volume={0.14} /><Pop at={m} src="ui-pop.mp3" />
+      <div style={{position: 'absolute', left: 70, top: 230, width: 940, height: 124, borderRadius: 62, background: '#fff', color: '#15171c', boxSizing: 'border-box',
+        display: 'flex', alignItems: 'center', padding: '0 20px 0 44px', fontSize: 50, fontWeight: n ? 900 : 600, opacity: inP, translate: `0px ${(1 - inP) * 20}px`,
+        boxShadow: '0 18px 50px rgba(0,0,0,0.5)'}}>
+        <span style={{flex: 1, color: n ? ACC : '#9a968c'}}>{n ? kw.slice(0, n) : S(p, 'placeholder', 'Adicione um comentário…')}
+          {f >= t && f < s && Math.floor(f / 8) % 2 === 0 ? <span style={{color: '#15171c'}}>|</span> : null}</span>
+        <div style={{width: 88, height: 88, borderRadius: 44, background: ACC, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          scale: String(1 - 0.1 * Math.sin(Math.PI * sent))}}>
+          {sent > 0 ? <Check p={sent} size={50} /> : <div style={{width: 0, height: 0, borderBottom: '26px solid #fff', borderLeft: '16px solid transparent', borderRight: '16px solid transparent'}} />}
+        </div>
+      </div>
+      <div style={{position: 'absolute', left: 70, top: 420, width: 940, height: 130, borderRadius: 30, background: CARD, border: `2px solid ${LINE}`, boxSizing: 'border-box',
+        display: 'flex', alignItems: 'center', gap: 26, padding: '0 34px', opacity: dm, translate: `0px ${(1 - dm) * -26}px`}}>
+        <div style={{width: 70, height: 70, borderRadius: 35, background: ACC, flexShrink: 0}} />
+        <div><div style={{fontSize: 30, fontWeight: 600, color: MUTED}}>Direct · agora</div>
+          <div style={{fontSize: 44, fontWeight: 900, lineHeight: 1.1}}>{S(p, 'dm', 'Te enviei o link')}</div></div>
+      </div>
+    </>
+  );
+};
+
+// the graphic library: name → component (see the table in references/auto.md)
+const GRAPHICS: Record<string, React.FC<G>> = {
+  chat: ChatG, assemble: MontagemG, approve: AprovacaoG, checklist: ChecklistG, grid: GradeG,
+  compare: CompareG, wall: WallG, counter: CounterG, nodes: NodesG, comment: CommentG,
+};
+
+// ============ LAYOUTS ("panel" / "pip") =======================================
+// The reference look of creator Reels: a dark canvas, the speaker in a rounded
+// card, and a motion-design panel that changes with every idea. Alternating
+// these windows with full-frame talking head is what gives the edit its rhythm.
+// Geometry (1080x1920):
+//   panel  graphic card x36 y(70|330)..820 · speaker card x36 y860 1008x1024
+//   pip    graphic card x36 y(70|330)..1240 · speaker card 470x600 centred at y1270
+// The panel starts at 330 when a chapter title overlaps the window (the title
+// owns y 150-320). Captions belong on the gap between the cards (y ~840 for
+// panel): stackedOffsetY -0.062 / selectionY 0.4375 in captions.windows.
+const BEBAS = loadBebas().fontFamily;
+const INTER_CG = loadInterCG('normal', {weights: ['600']}).fontFamily;
+const LAYOUT_GEO = {
+  panel: {bottom: 820, card: {x: 36, y: 860, w: 1008, h: 1024}, zoom: 1.12, focusY: 300},
+  pip: {bottom: 1240, card: {x: 305, y: 1270, w: 470, h: 600}, zoom: 0.66, focusY: 300},
+} as const;
+
+const LayoutScreen: React.FC<{items: LayoutItem[]; chapters: Chapter[]}> = ({items, chapters}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const active = items.find((it) => {
+    const a = Math.round(it.start * fps) + VIDEO_LAG;
+    const b = Math.round(it.end * fps) + VIDEO_LAG;
+    return frame >= a && frame < b;
+  });
+  if (!active) return null;
+  const a = Math.round(active.start * fps) + VIDEO_LAG;
+  const b = Math.round(active.end * fps) + VIDEO_LAG;
+  const titled = chapters.some((c) => c.start < active.end && c.end > active.start);
+  const geo = LAYOUT_GEO[active.layout];
+  const top = titled ? 330 : 70;
+  const h = geo.bottom - top;
+  const {x, y, w, h: ch} = geo.card;
+  const s = active.zoom ?? geo.zoom;
+  const src = active.src;
+  return (
+    <Sequence from={a} durationInFrames={Math.max(1, b - a)}>
+      <AbsoluteFill style={{backgroundColor: '#08080a'}}>
+        <div style={{position: 'absolute', left: 36, top, width: 1008, height: h, borderRadius: 40, overflow: 'hidden',
+          background: 'radial-gradient(120% 90% at 50% 0%, #1b1e25 0%, #0c0c0f 72%)', boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,0.08)'}}>
+          {src.startsWith('graphic:') ? null : /\.(mp4|mov|webm)$/i.test(src) ? (
+            <Video src={staticFile(src)} muted loop style={{width: '100%', height: '100%', objectFit: active.fit ?? 'cover', objectPosition: 'top'}} />
+          ) : (
+            <Img src={staticFile(src)} style={{width: '100%', height: '100%', objectFit: active.fit ?? 'cover', objectPosition: 'top'}} />
+          )}
+        </div>
+        {src.startsWith('graphic:') ? (
+          // graphics are authored for y 190-610: centre that block in the panel
+          <BandGraphic name={src.slice(8)} cues={active.cues ?? {}} baseStartFrame={a} props={active.props} bare
+            dy={top + (h - 420) / 2 - 190} />
+        ) : null}
+        <div style={{position: 'absolute', left: x, top: y, width: w, height: ch, borderRadius: 44, overflow: 'hidden',
+          boxShadow: '0 0 0 2px rgba(255,255,255,0.14), 0 24px 60px rgba(0,0,0,0.6)'}}>
+          <OffthreadVideo src={staticFile('cut.mp4')} muted trimBefore={a}
+            style={{position: 'absolute', width: 1080 * s, height: 1920 * s, left: -(1080 * s - w) / 2,
+              top: -(active.focusY ?? geo.focusY) * s}} />
+        </div>
+      </AbsoluteFill>
+    </Sequence>
+  );
+};
+
+// ============ CHAPTER TITLES ==================================================
+// One short headline per beat at the top of the frame: a tracked eyebrow and a
+// condensed title fitted to the width, one word in the accent. `strike` crosses
+// the title out (the thing the video says you no longer need).
+const ChapterTitles: React.FC<{items: Chapter[]}> = ({items}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const c = items.find((it) => frame >= Math.round(it.start * fps) + VIDEO_LAG && frame < Math.round(it.end * fps) + VIDEO_LAG);
+  if (!c) return null;
+  const a = Math.round(c.start * fps) + VIDEO_LAG;
+  const b = Math.round(c.end * fps) + VIDEO_LAG;
+  const f = frame - a;
+  const p = ent(f, 0, 9);
+  const out = interpolate(frame, [b - 4, b], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const title = c.title.toLocaleUpperCase('pt-BR');
+  const size = Math.min(172, fitText({text: title, withinWidth: 940, fontFamily: BEBAS, fontWeight: 400}).fontSize);
+  const acc = (c.accent ?? '').toLocaleUpperCase('pt-BR');
+  const cut = acc ? title.indexOf(acc) : -1;
+  const strike = c.strike ? ent(f, 10, 9) : 0;
+  return (
+    <AbsoluteFill style={{alignItems: 'center', opacity: out}}>
+      <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.55) 16%, rgba(0,0,0,0) 26%)', opacity: p}} />
+      {c.eyebrow ? (
+        <div style={{position: 'absolute', top: 152, fontFamily: INTER_CG, fontWeight: 600, fontSize: 28, letterSpacing: 6,
+          color: 'rgba(255,255,255,0.8)', opacity: p}}>{c.eyebrow.toLocaleUpperCase('pt-BR')}</div>
+      ) : null}
+      <div style={{position: 'absolute', top: 190, height: size * 1.02, overflow: 'hidden'}}>
+        <div style={{position: 'relative', fontFamily: BEBAS, fontSize: size, lineHeight: 1.02, letterSpacing: 1, whiteSpace: 'nowrap',
+          color: `rgba(255,255,255,${1 - 0.45 * strike})`, translate: `0px ${(1 - p) * size * 0.6}px`, opacity: p,
+          textShadow: '0 6px 30px rgba(0,0,0,0.55)'}}>
+          {cut < 0 ? title : (
+            <>{title.slice(0, cut)}<span style={{color: ACC}}>{acc}</span>{title.slice(cut + acc.length)}</>
+          )}
+          {c.strike ? (
+            <div style={{position: 'absolute', left: 0, top: '46%', height: Math.max(6, size * 0.06), width: `${strike * 100}%`, background: ACC}} />
+          ) : null}
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+// CTA: a follow button tapped on "me segue". Data: followCta {start, end, at}.
+const FollowCta: React.FC<FollowCtaData> = ({start, end, at}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const a = Math.round(start * fps) + VIDEO_LAG;
+  const b = Math.round(end * fps);
+  const f = frame - a;
+  if (f < 0 || frame >= b) return null;
+  const tap = Math.round(at * fps) + VIDEO_LAG - a;
+  const p = ent(f, 3, 12);
+  const on = ent(f, tap, 10);
+  const out = interpolate(frame, [b - 6, b], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const dip = 1 - 0.07 * Math.sin(Math.PI * clamp((f - tap) / 8, 0, 1));
+  return (
+    <AbsoluteFill style={{alignItems: 'center', fontFamily}}>
+      <Pop at={a + tap} src="click.mp3" volume={0.14} />
+      <div style={{marginTop: 212, height: 100, padding: '0 52px', borderRadius: 50, display: 'flex', alignItems: 'center', gap: 16, fontSize: 48, fontWeight: 900,
+        background: on > 0.5 ? ACC : '#fff', color: on > 0.5 ? '#fff' : '#0a0a0c', opacity: p * out, translate: `0px ${(1 - p) * -24}px`, scale: String(dip),
+        boxShadow: '0 16px 44px rgba(0,0,0,0.45)'}}>
+        {on > 0.5 ? 'Seguindo' : '+ Seguir'}
+        {on > 0.5 ? <Check p={on} size={48} /> : null}
+      </div>
+    </AbsoluteFill>
   );
 };
 

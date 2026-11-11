@@ -22,6 +22,26 @@ description: Cortaí, Editor de Vídeos com IA — FM Solutions' conversation-dr
 6. **Artistic freedom is the default.** Specific values here are worked examples, not mandates. Only the Hard Rules are mandatory.
 7. **Spend tokens where taste lives.** Machine data is for programs, not for reading; verification is numeric before it is visual. Your attention is the scarce resource — put it on the edit, not on parsing JSON. (Hard Rules 12 and 13 say what this forbids.)
 
+## Auto is the default — one command, no gates
+
+`/cortai` + footage with no request for control ("edite esse vídeo") runs the
+whole edit without stopping: cut, grade, direction, graphics, soundtrack,
+caption. **Read `references/auto.md` first.** It replaces the three waits of the
+gated flow (cut approval, the Estilo tab, the scene-plan approval) with numeric
+verification and capped self-review rounds, and it says how the director picks
+the look from the footage. The preview panel is not launched.
+
+**Only an audio file, or "não quero aparecer"** → the faceless video: the same
+auto run, with the narration turned into a source by `helpers/audio_to_video.py`
+and the picture built as a 3D world of props (`world` in edit-data.json). The
+section "Faceless" of `references/auto.md` is the brief.
+
+The gated flow described in the rest of this file is what runs when the user
+asks for control ("quero aprovar o corte", "abre o painel", `/cortai manual`) or
+sends corrections to a delivered video. The Hard Rules apply to both; in auto,
+Rules 1 and 8 keep their ORDER (cut verified before any graphic) and lose their
+wait.
+
 ## Quality contract — cinematic revisions and selected colour
 
 For an explicitly cinematic/motion-graphics brief, read `references/cinematic.md`
@@ -106,6 +126,9 @@ Phase 1:
 - **`pack_transcripts.py --edit-dir <dir>`** — transcripts → `takes_packed.md` (phrase-level, breaks on ≥0.5s silence). **The** reading view: 1/10 the tokens of raw JSON.
 - **`speech_regions.py <video>`** — acoustic speech intervals via silencedetect. The source of truth for cut EDGES (Whisper times drift/stretch). Answers *where* speech is — never *how loud* it is.
 - **`voice_levels.py <video> [--edit-dir <dir>] [--edl edl.json] [--drop-db 5]`** — the source of truth for speech LEVEL. Flags every phrase, run and EDL range ≥5 dB under the speaker's own median and sizes a `gain_db`. It catches what nothing else does: a whispered aside where the transcript is perfect, `speech_regions` says "speech" and `verify_cut` finds no fault — and the viewer still cannot hear it. **Run it before writing the EDL.**
+- **`audio_to_video.py <audio> --dest <videos_dir>`** — a narration file becomes a source (black 1080×1920 picture under the voice), so a faceless edit runs through the same Phase 1.
+- **`screen_record.py <url> -o <mp4|png> [--steps steps.json] [--size WxH] [--shot]`** — records a real page being used (pointer glides, clicks, typing, eased scroll, highlight boxes) for a layout panel. http(s) only, refuses password fields. Needs `uv sync --extra screen`. Rules in `references/auto.md` → "Screen recordings".
+- **`palette.py <video> [--json]`** — the edit's accent from the footage: dominant saturated hue of the room, skin and greys excluded. `accent: null` when the room has no colour of its own. Used by the auto mode so the graphics share the light of the set.
 - **`detect_color.py <video> [--json]`** — resolves NORMAL vs LOG from the file instead of asking — metadata first, image statistics when the metadata is silent (common: a transcode drops the tags). Returns profile, **confidence**, evidence and the `grade` to apply. Only `confidence: low` should send you back to the user; the identification detail is in `references/log-grade.md`.
 - **`stabilize_light.py <source> --edit-dir <edit> [--check|--apply] [--left x,y,w,h --right x,y,w,h]`** — kills phone auto-exposure / auto-white-balance hunting on the SOURCE, before the EDL. `--check` (default) auto-picks static wall anchors, reports drift (Y/U/V std, max excursion) and a verdict `stable` / `drifting`, and draws the boxes in `verify/stabilize_anchors.jpg`; `--apply` writes `<edit>/stable/<name>.mp4` (x264 crf 12, bt709/tv, audio copied) and re-measures an untouched control patch before/after. Point the EDL `sources` at the stable file; `render.py` still grades per segment.
 - **`render.py <edl.json> -o cut.mp4 --no-subtitles [--voice-master] [--keep-resolution] [--jobs N] [--no-jcut] [--jcut-lead N] [--jcut-tail-trim N]`** — per-segment extract (grade + fades, **parallel**) → **J-cut overlap assembly (default)** or lossless concat → optional voice master → loudnorm. Writes `jcut_timeline` into the EDL: the real output positions, which is what everything downstream must index off. Short-form fps is automatic: **30fps for 30fps+ sources, else 24** (longform keeps source fps via `--keep-resolution`). Set `edit-data.json` `fps` to match the resulting `cut.mp4`.

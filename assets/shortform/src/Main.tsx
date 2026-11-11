@@ -38,6 +38,7 @@ import {StackedCaptions} from './StackedCaptions';
 import {ScatterCaptions} from './ScatterCaptions';
 import {GradientCaptions} from './GradientCaptions';
 import {SimpleCaptions, SIMPLE_VARIANTS} from './SimpleCaptions';
+import {SelectionCaptions} from './SelectionCaptions';
 import {HEROES, heroHides} from './heroWords';
 import type {Hero} from './heroWords';
 
@@ -821,6 +822,8 @@ export const Main: React.FC = () => {
             ? <ScatterCaptions />
             : D.captions.style === 'gradiente' || D.captions.style === 'gradiente-contorno'
               ? <GradientCaptions stroke={D.captions.style === 'gradiente-contorno'} />
+            : (D.captions.style as string) === 'selecao'
+              ? <SelectionCaptions />
             : SIMPLE_VARIANTS[D.captions.style as string]
               ? <SimpleCaptions variant={D.captions.style as string} />
               : <Karaoke />
