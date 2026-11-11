@@ -36,11 +36,32 @@ that deletes or overwrites a delivered file still needs a yes.
 
 ## The run
 
+Reading order: this file, then `shortform.md` (what the toolbox is), then
+`director.md` (when and where to use it). Where they disagree with this file
+about waiting for the user, this file wins; about craft, they win.
+
 1. Inventory, transcription, colour, light, levels (Phase 1 steps 1–4).
+   - "MEMÓRIA ESGOTADA" with `memory_pressure` reporting 30% or more free is a
+     stale swap figure, not a real shortage: run `transcribe.py` again with
+     `CORTAI_IGNORE_MEMORY=1`, with the 5-minute limit set on the tool call
+     that runs it (macOS ships no `timeout` command). Under 30% free, stop and
+     tell the user to close apps.
+   - **A name the transcript misspelt** ("Iá" for "IA", a brand, a person) is
+     fixed by hand in `transcripts/cut.json` before `captions.json` is
+     generated. The caption prints what the file says.
+   - **Check the last word of every range against `speech_regions.py`.** The
+     aligner can give a spoken digit or a short final word 40ms and place it
+     early ("2." at 2.99–3.03 while the sound runs 3.12–3.65). No `/UNALIGNED`
+     flag appears. A final word shorter than 80ms whose range has speech after
+     it is that case: set its times from the speech region in
+     `transcripts/cut.json` before generating `captions.json`.
 2. EDL, render, `verify_cut.py` (steps 6–7). Flags are fixed inside the 3-loop
    cap that step already has.
 3. Machine data for Phase 2: `cut.json`, `captions.json`, `segments.json`,
    matte and `person_box.json` only when something will sit behind the speaker.
+   Word times for cues and window edges come from
+   `helpers/word_times.py transcripts/cut.json` (one line per phrase, each
+   word with its start). The raw JSON stays unread (Hard Rule 13).
 4. **Direct it** (next section): theme lines, beat map, scene plan → `project.md`.
 5. Start the soundtrack in the background (`music_local.py`), build
    `edit-data.json`, render stills.
@@ -59,7 +80,9 @@ The picks come from the footage and the transcript, in this order.
 more means the room has a colour of its own (an LED strip, a painted wall): use
 that accent, so the graphics look lit by the same room. Below that, the
 profile's brand colour (`~/.cortai/perfil.md`), and with no profile the
-template default. Never a second accent.
+template default: leave `captions.accent` and `hook.accent` out and the
+template paints `#ff5200`. Hex values in the examples of this file and of
+`shortform.md` belong to the edits they were taken from. Never a second accent.
 
 **Layouts by beat, not one style per video.** The reference look alternates
 three states, and the alternation is the rhythm:
@@ -74,9 +97,41 @@ three states, and the alternation is the rhythm:
 
 Rules: a layout window starts and ends on a take cut (`segments.json` times,
 exactly); never two windows of the same layout back to back unless the graphic
-is one continuous idea; the first 3 seconds and the CTA are `full`; between 40%
+is one continuous idea; the hook window and the CTA are `full`; between 40%
 and 65% of the runtime sits in a layout window. Fewer and the video is a
 talking head with decorations; more and the speaker disappears.
+
+**Which layout for which source.** `pip` gives the graphic a card 910px tall
+(1170 without a title). Only a source that fills that height belongs there: a
+screen recording, an image, or `graphic:nodes`, which spreads to the corners
+and grows. Every other library graphic is a 420px block and sits lost in a
+`pip` card: put it in a `panel`.
+
+**The CTA is one sentence, and it is never bare.** The CTA is only the sentence
+that asks for the action; an explanation that comes before it is a beat like
+any other and gets its layout. It carries no chapter title. What it shows:
+
+- he asks to follow → `followCta` (a follow button tapped on the word);
+- he asks for a comment with a keyword → a `panel` with `graphic:comment`, the
+  one exception to "the CTA is `full`";
+- anything else ("entra no link", "me chama") → `full`, and it may run 4
+  seconds at most with only the caption and the zoom. Longer than that, the
+  cut is too loose: trim it in the EDL or move the start of the CTA later.
+
+**One take, or a short video.** The rules above assume several takes. They
+were written before a 7-second single take was run through them and left it
+with nothing on screen but the caption, so:
+
+- **No take cut where a window should start?** Use a sentence boundary: the
+  onset of the sentence's first word minus 2 frames, as `frame / fps`. The
+  layout change is itself the cut; over continuous speech it reads as an edit,
+  which is what a single take lacks.
+- **Under 12 seconds:** `hook.endSec` is the end of the first sentence and never
+  more than 2.5s; one layout window is enough and it may run to the end; the
+  40–65% rule does not apply. **Under 5 seconds:** `full` only, no chapter
+  title, and the edit is the cover, the caption and the zoom cut.
+- **`hook.endSec` always ends at least 0.6s before the video does.** At the
+  very end the headline's fade-out is the last thing on screen.
 
 **A chapter title on every beat after the hook.** Eyebrow (2–4 words, where we
 are in the argument) plus a title of 2–3 words that names the beat's point, one
@@ -84,6 +139,14 @@ word in the accent. The title is the beat in the viewer's own words, never the
 caption repeated: the caption says what he says, the title says what it means.
 `strike: true` on the thing the video says you no longer need. Titles change on
 cuts. None inside `hook.endSec`.
+
+**The rest of the Estilo picks**, which nobody is there to make: headline
+`misto` when there is an accent to paint with (`palette.py` found one, or the
+profile has a brand colour), `outline` otherwise; `zoomCuts` on (every cut),
+`zoomAuto` on, `tracking` off; `flashCut` off (chapter titles already mark the
+beats, and both together read as a strobe); `sfx` on; `musicAI` on, with
+`music_local.py --check` run at the start so a missing engine is known before
+the render, not after. Record them in `state.json.style` as the gated flow does.
 
 **Captions.** `selecao` for an explanatory or business register (the default in
 auto: it is quiet, and the selection box does the emphasis). `stacked` for high
@@ -95,6 +158,12 @@ every 2–4 seconds (a layout, a title, a step inside a graphic). Never more tha
 6 seconds with nothing changing but the caption. A graphic that only appears
 does half the job; each one has 2–4 steps that land on spoken words (`cues`).
 
+**A beat no graphic fits** ("entra no link e clica no botão" with no URL said,
+so `screen_record.py` has nothing to open): in order, keep the neighbouring
+graphic on screen if the beat continues its idea and give it one more step;
+else write a component to the contract at the end of the library section;
+else leave the beat `full`. Never a graphic that shows something he did not say.
+
 **Never invented:** a number the speaker did not say, a brand's logo redrawn, a
 headline from the press, a testimonial. Interface mockups use a fictional
 company name or none.
@@ -102,6 +171,10 @@ company name or none.
 ## Data — `edit-data.json`
 
 ```jsonc
+"hook": {"enabled": true, "style": "outline", "endSec": 3.4,   // or "misto" + "accent"
+  "text": "A IA que atende o WhatsApp da minha empresa",
+  "maxFontPx": 78, "paddingTop": 250},     // outline only, see below
+"followCta": {"start": 21.0, "end": 26.5, "at": 23.4},   // at = the word "segue"
 "captions": {"enabled": true, "style": "selecao", "accent": "#a437fa",
   "selectionY": 0.72,                       // pill centre; 0.19 on a faceless video
   "windows": [{"start": 3.2333, "end": 9.6667, "selectionY": 0.4375}]},  // one per layout window
@@ -109,9 +182,9 @@ company name or none.
   {"layout": "panel", "src": "graphic:chat", "start": 3.2333, "end": 9.6667,
    "cues": {"msg": 4.04, "audio": 5.68, "ask": 8.44},
    "props": {"message": "Preciso de um orçamento", "reply": "Qual é o prazo?"}},
-  {"layout": "pip", "src": "graphic:checklist", "start": 29.9, "end": 36.1667,
-   "props": {"items": [{"text": "Testar com alguns pedidos", "at": 30.64},
-                       {"text": "Ficou mais rápido?", "at": 33.12}]}},
+  {"layout": "pip", "src": "graphic:nodes", "start": 29.9, "end": 36.1667,
+   "props": {"hub": "Sofia", "branches": [{"label": "Responde na hora", "at": 30.64},
+                                          {"label": "Entende o pedido", "at": 33.12}]}},
   {"layout": "panel", "src": "assets/tela.mp4", "start": 40.0, "end": 45.8, "fit": "contain"}
 ],
 "chapters": [
@@ -120,6 +193,13 @@ company name or none.
 ]
 ```
 
+- `hook`: the headline styles and their keys are in `shortform.md` → "Visual
+  hook". One thing differs in auto: `outline` defaults to a 51px ceiling at
+  `paddingTop` 330, sized for a headline over a busy frame, and reads small as
+  a cover. Set `maxFontPx` 78 and `paddingTop` 250, then judge frame 0 at
+  thumbnail size. `fontSizePx` is the old name of `maxFontPx`; both are a
+  ceiling for the fit, and `fontSizePx` wins when both are present.
+- `followCta`: `start`/`end` of the CTA sentence, `at` the word that asks.
 - `layouts[].src`: `graphic:<name>` (library below), or an image / video under
   `public/` (`fit` cover|contain). `zoom` and `focusY` place the speaker in his
   card: `focusY` is the SOURCE y that lands at the card's top. Measure it on a
@@ -128,12 +208,16 @@ company name or none.
 - Caption position per layout: `panel` → `selectionY` 0.4375 (the gap between
   the cards; `stackedOffsetY` −0.062 for stacked), `pip` → 0.63.
 - A window with an overlapping chapter starts its graphic card at y 330, without
-  one at y 70. Graphics are authored for a 1080×420 block and centred in the card.
+  one at y 70. Graphics are authored for a 1080×420 block and centred in the card;
+  `nodes` in a `pip` grows to a 680px block.
 - `splitInserts` (the older tela dividida) still works and takes the same
   `graphic:` sources, `cues` and `props`. Do not mix it with `layouts` in one video.
 
 **Graphic library** (`CustomGraphics.tsx` → `BandGraphic`). Every step is timed
 by `cues` (seconds on the cut timeline; the component lands it 2 frames early).
+A cue at or before the window's start is clamped to the window's third frame,
+so a word spoken just before the cut still gets its step as the graphic
+opens: give it the word's real time and let the clamp place it.
 
 | `graphic:` | Shows | `cues` | `props` |
 |---|---|---|---|
@@ -161,7 +245,18 @@ They are part of the component, not authored per video, and `"sfx": false`
 silences all of them. Chapter titles are silent: they change on cuts, and a cut
 that also carries a flash already has its click. Because these sounds live in
 Remotion's audio, deliver with Remotion's track when its offset against
-`cut.mp4` measures constant (shortform.md → "Keeping Remotion's audio").
+`cut.mp4` measures constant: `helpers/audio_offset.py out/render.mp4
+../cut.mp4` prints the offset at the head, middle and tail and the verdict
+(shortform.md → "Keeping Remotion's audio"). A
+video with no graphic, no `world` and no stacked caption has nothing of its own
+in that track: use the default mux (voice from `cut.mp4`).
+
+**Two traps in the scaffold.** The template's `public/edit-data.json` ships with
+`fps: 24` and `durationSec: 30`; neither errors when left as is. Set both from
+`ffprobe` of `cut.mp4` before the first still. And the colour check that
+compares YAVG of `cut.mp4` and `final.mp4` only holds on a frame with the
+camera at 1.0× and nothing drawn; with `zoomCuts` on there is no such frame, so
+verify the tags and say the picture comparison was not possible.
 
 A beat that none of these fits gets a new component in `CustomGraphics.tsx`,
 written to the same contract: `{f, at, p}`, content inside x 60–1020 and
@@ -226,12 +321,20 @@ a convergence loop, so it has a ceiling agreed in advance and it stops there.
   (`{"cortai": {"rodadas": 2}}`); **2** when the file does not say. `0` means
   build once and report the findings without fixing.
 - **A round:** one contact sheet with the peak frame of every layout window,
-  every chapter title and frame 0, read at 360px wide (`contact_sheet.py`).
+  every chapter title and frame 0, read at 360px wide. `contact_sheet.py` reads
+  a video, not PNG stills, so render a small preview once per round and sheet
+  that: `npx remotion render Reels out/preview.mp4 --scale=0.34 --crf=30`, then
+  `contact_sheet.py out/preview.mp4 --times …`. It is a few times faster than
+  the full render and shows motion bugs a still cannot.
   Check, in this order: nothing over the eyes or mouth; every string readable
   and spelled right; captions clear of cards and titles; the cover names the
   subject; no two neighbouring windows that look the same; steps landed (the
   graphic at its last cue shows its final state). List the findings, fix them
-  in `edit-data.json` or the component, re-render only the stills that changed.
+  in `edit-data.json` or the component.
+- **The next round looks only at what changed:** `npx remotion still Reels
+  out/rN_<frame>.jpg --frame=<n> --scale=0.4` for each fixed frame, read
+  together. A new preview is needed only when the fix changed motion or
+  timing (a cue, a window edge), not a size or a string.
 - **Stop** when a round finds nothing, or at the ceiling. At the ceiling, ship
   the best version and list what is still open in the delivery message. Never
   run an extra round "to be safe", and never ask for one mid-run.

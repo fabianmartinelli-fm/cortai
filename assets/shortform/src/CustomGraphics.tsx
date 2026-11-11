@@ -120,7 +120,7 @@ export const CustomGraphics: React.FC = () => {
       {d.hookScrim ? <HookScrim {...d.hookScrim} /> : null}
       {splits.length ? <SplitScreen items={splits} /> : null}
       {d.layouts?.length ? <LayoutScreen items={d.layouts} chapters={d.chapters ?? []} /> : null}
-      {d.chapters?.length ? <ChapterTitles items={d.chapters} /> : null}
+      {d.chapters?.length ? <ChapterTitles items={d.chapters} layouts={d.layouts ?? []} /> : null}
       {d.followCta ? <FollowCta {...d.followCta} /> : null}
       {(d.sceneTexts ?? []).map((t, i) => (
         <SceneTextCard key={i} {...t} />
@@ -637,8 +637,8 @@ const Pop: React.FC<{at: number; src?: string; volume?: number}> = ({at, src = '
 // shifts the content, so the same graphic lives in a split band or a panel.
 type GProps = Record<string, unknown>;
 const BandGraphic: React.FC<{
-  name: string; cues: Record<string, number>; baseStartFrame: number; props?: GProps; bare?: boolean; dy?: number;
-}> = ({name: rawName, cues, baseStartFrame, props = {}, bare, dy = 0}) => {
+  name: string; cues: Record<string, number>; baseStartFrame: number; props?: GProps; bare?: boolean; dy?: number; H?: number;
+}> = ({name: rawName, cues, baseStartFrame, props = {}, bare, dy = 0, H = 420}) => {
   const f = useCurrentFrame();
   const {fps} = useVideoConfig();
   const name = ({montagem: 'assemble', aprovacao: 'approve', grade: 'grid'} as Record<string, string>)[rawName] ?? rawName;
@@ -650,7 +650,7 @@ const BandGraphic: React.FC<{
   if (bare) {
     return (
       <AbsoluteFill style={{fontFamily, color: '#fff', translate: `0px ${dy}px`}}>
-        {Comp ? <Comp f={f} at={at} p={props} /> : null}
+        {Comp ? <Comp f={f} at={at} p={props} H={H} /> : null}
       </AbsoluteFill>
     );
   }
@@ -669,11 +669,14 @@ const BandGraphic: React.FC<{
           backgroundSize: '36px 36px',
         }}
       />
-      {Comp ? <Comp f={f} at={at} p={props} /> : null}
+      {Comp ? <Comp f={f} at={at} p={props} H={H} /> : null}
     </AbsoluteFill>
   );
 };
-type G = {f: number; at: (k: string | number) => number; p: GProps};
+// H = height of the block the graphic may fill, from y 190 down (420 in a band or a
+// panel). Only the graphics in TALL_GRAPHICS read it; the others stay 420 and are centred.
+type G = {f: number; at: (k: string | number) => number; p: GProps; H: number};
+const TALL_GRAPHICS = new Set(['nodes']);
 const S = (p: GProps, k: string, d: string) => (typeof p[k] === 'string' ? (p[k] as string) : d);
 
 const bubble = (p: number, y: number, side: 'left' | 'right', bg: string): React.CSSProperties => ({
@@ -945,31 +948,40 @@ const CounterG: React.FC<G> = ({f, at, p}) => {
 
 // a hub and up to four branches, each drawn on its word: line first, then the card
 // props: {hub, branches: [{label, at}]}
-const NODE_POS = [[60, 195], [720, 195], [60, 510], [720, 510]];
-const NodesG: React.FC<G> = ({f, at, p}) => {
+// In a tall block (pip) the branches go to the corners and everything grows, so
+// the card is filled and the labels stay readable at phone size.
+const NodesG: React.FC<G> = ({f, at, p, H}) => {
   const br = ((p.branches as {label: string; at: string | number}[]) ?? []).slice(0, 4);
   const hub = ent(f, 2, 12);
+  const tall = H > 500;
+  const w = tall ? 400 : 300, hgt = tall ? 130 : 100, hw = tall ? 340 : 280, hh = tall ? 190 : 160;
+  const cy = 190 + H / 2;
+  const pos = (i: number) => [i % 2 ? 1020 - w : 60, i < 2 ? 190 : 190 + H - hgt];
   return (
     <>
-      <svg width={1080} height={750} style={{position: 'absolute', left: 0, top: 0}}>
+      <svg width={1080} height={190 + H + 40} style={{position: 'absolute', left: 0, top: 0}}>
         {br.map((b, i) => {
-          const [x, y] = NODE_POS[i];
+          const [x, y] = pos(i);
           const d = ent(f, at(b.at), 12);
-          const x1 = i % 2 ? 660 : 420, y1 = 402, x2 = i % 2 ? x : x + 300, y2 = y + 50;
+          const x2 = i % 2 ? x : x + w, y2 = y + hgt / 2;
+          // short block: out of the hub's side; tall block: out of its top or bottom
+          const x1 = tall ? (i % 2 ? 600 : 480) : (i % 2 ? 540 + hw / 2 : 540 - hw / 2);
+          const y1 = tall ? cy + (i < 2 ? -hh / 2 : hh / 2) : cy;
+          const path = tall ? `M${x1} ${y1} V${y2} H${x2}` : `M${x1} ${y1} H${(x1 + x2) / 2} V${y2} H${x2}`;
           const len = Math.abs(x2 - x1) + Math.abs(y2 - y1) + 40;
-          return <path key={i} d={`M${x1} ${y1} H${(x1 + x2) / 2} V${y2} H${x2}`} fill="none" stroke={ACC} strokeWidth={4} strokeLinecap="round"
+          return <path key={i} d={path} fill="none" stroke={ACC} strokeWidth={4} strokeLinecap="round"
             strokeDasharray={len} strokeDashoffset={len * (1 - d)} style={{filter: `drop-shadow(0 0 8px ${ACC})`}} />;
         })}
       </svg>
-      <div style={{position: 'absolute', left: 400, top: 322, width: 280, height: 160, borderRadius: 34, background: CARD, border: `2.5px solid ${ACC}`, boxSizing: 'border-box',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 46, fontWeight: 900, lineHeight: 1.05,
+      <div style={{position: 'absolute', left: 540 - hw / 2, top: cy - hh / 2, width: hw, height: hh, borderRadius: 34, background: CARD, border: `2.5px solid ${ACC}`, boxSizing: 'border-box',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: tall ? 58 : 46, fontWeight: 900, lineHeight: 1.05,
         opacity: hub, scale: String(0.9 + 0.1 * hub), boxShadow: `0 0 50px ${ACC}55`}}>{S(p, 'hub', 'IA')}</div>
       {br.map((b, i) => {
-        const [x, y] = NODE_POS[i];
+        const [x, y] = pos(i);
         const q = ent(f, at(b.at) + 8, 10);
         return (
-          <div key={i} style={{position: 'absolute', left: x, top: y, width: 300, height: 100, borderRadius: 24, background: CARD, border: `2px solid ${LINE}`, boxSizing: 'border-box',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 38, fontWeight: 600, lineHeight: 1.1, padding: '0 14px',
+          <div key={i} style={{position: 'absolute', left: x, top: y, width: w, height: hgt, borderRadius: 24, background: CARD, border: `2px solid ${LINE}`, boxSizing: 'border-box',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: tall ? 48 : 40, fontWeight: 600, lineHeight: 1.1, padding: '0 14px',
             opacity: q, scale: String(0.9 + 0.1 * q)}}>
             <Pop at={at(b.at) + 8} />{b.label}
           </div>
@@ -1052,6 +1064,8 @@ const LayoutScreen: React.FC<{items: LayoutItem[]; chapters: Chapter[]}> = ({ite
   const {x, y, w, h: ch} = geo.card;
   const s = active.zoom ?? geo.zoom;
   const src = active.src;
+  // a graphic that can grow fills a tall card (pip); the others keep their 420 block
+  const gH = src.startsWith('graphic:') && TALL_GRAPHICS.has(src.slice(8)) && h >= 700 ? Math.min(h - 180, 680) : 420;
   return (
     <Sequence from={a} durationInFrames={Math.max(1, b - a)}>
       <AbsoluteFill style={{backgroundColor: '#08080a'}}>
@@ -1064,9 +1078,9 @@ const LayoutScreen: React.FC<{items: LayoutItem[]; chapters: Chapter[]}> = ({ite
           )}
         </div>
         {src.startsWith('graphic:') ? (
-          // graphics are authored for y 190-610: centre that block in the panel
+          // graphics are authored from y 190 down: centre that block in the panel
           <BandGraphic name={src.slice(8)} cues={active.cues ?? {}} baseStartFrame={a} props={active.props} bare
-            dy={top + (h - 420) / 2 - 190} />
+            H={gH} dy={top + (h - gH) / 2 - 190} />
         ) : null}
         <div style={{position: 'absolute', left: x, top: y, width: w, height: ch, borderRadius: 44, overflow: 'hidden',
           boxShadow: '0 0 0 2px rgba(255,255,255,0.14), 0 24px 60px rgba(0,0,0,0.6)'}}>
@@ -1083,7 +1097,7 @@ const LayoutScreen: React.FC<{items: LayoutItem[]; chapters: Chapter[]}> = ({ite
 // One short headline per beat at the top of the frame: a tracked eyebrow and a
 // condensed title fitted to the width, one word in the accent. `strike` crosses
 // the title out (the thing the video says you no longer need).
-const ChapterTitles: React.FC<{items: Chapter[]}> = ({items}) => {
+const ChapterTitles: React.FC<{items: Chapter[]; layouts: LayoutItem[]}> = ({items, layouts}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const c = items.find((it) => frame >= Math.round(it.start * fps) + VIDEO_LAG && frame < Math.round(it.end * fps) + VIDEO_LAG);
@@ -1094,7 +1108,11 @@ const ChapterTitles: React.FC<{items: Chapter[]}> = ({items}) => {
   const p = ent(f, 0, 9);
   const out = interpolate(frame, [b - 4, b], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   const title = c.title.toLocaleUpperCase('pt-BR');
-  const size = Math.min(172, fitText({text: title, withinWidth: 940, fontFamily: BEBAS, fontWeight: 400}).fontSize);
+  // over the plain camera the title sits on the speaker's forehead: keep it a label
+  // (128px), not a banner. Inside a layout window it owns its own dark strip (172px).
+  const t = frame / fps;
+  const inLayout = layouts.some((l) => t >= l.start && t < l.end);
+  const size = Math.min(inLayout ? 172 : 128, fitText({text: title, withinWidth: 940, fontFamily: BEBAS, fontWeight: 400}).fontSize);
   const acc = (c.accent ?? '').toLocaleUpperCase('pt-BR');
   const cut = acc ? title.indexOf(acc) : -1;
   const strike = c.strike ? ent(f, 10, 9) : 0;

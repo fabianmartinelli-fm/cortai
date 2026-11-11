@@ -100,6 +100,16 @@ Then copy `cut.mp4` into `public/` and generate the data files below.
 }
 ```
 
+## Keys documented elsewhere
+
+The block above is the classic schema. The keys added with the auto mode are
+specified in `references/auto.md`, with worked examples: `layouts[]` (speaker in
+a card with a graphic panel: `panel` / `pip`), `chapters[]` (eyebrow + title per
+beat), `captions.style: "selecao"` with `selectionY`, the `graphic:<name>`
+library with `cues` and `props` (also valid as a `splitInserts[].src`), and
+`world` (the faceless video). The template above ships `fps: 24` and
+`durationSec: 30`: set both from `cut.mp4` before the first still.
+
 ## The style (locked defaults encoded in src/)
 
 - **1080×1920**, **30fps when the source is 30fps+** (else 24) — `fps` in

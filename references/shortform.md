@@ -231,6 +231,12 @@ the type and costs the glance the headline exists to win.
 
 ## Caption style — nine of them
 
+(A tenth, `selecao`, is not on the Estilo tab yet: a quiet phrase pill with one
+word in a serif italic inside a selection box, the auto mode's default. It reads
+`captions.json` alone and takes `selectionY` plus `windows[].selectionY`; lines
+group by width up to 5 words and `maxWords` does not apply. Schema and rules:
+`references/auto.md`.)
+
 Three are animated (karaoke, stacked, scatter), two are BLOCK styles
 (`gradiente`, `gradiente-contorno` — see below) and four are STATIC
 (`simples`, `serifada`, `classica`, `minimal`) — no animation at all, a cue just replaces
@@ -396,7 +402,8 @@ thumbnail.
 
 **Two locked styles via `hook.style`** (both user-approved, encoded in the
 template):
-- **`"card"`** (default): Poppins Black white UPPERCASE on a dark-gray `#232326`
+- **`"card"`** (the template's value when `hook.style` is absent; the Estilo
+  tab's own default is `outline`): Poppins Black white UPPERCASE on a dark-gray `#232326`
   rounded card, **every line the same font size (~54)** — never a big hero line +
   smaller kicker. Optional row above the card: real brand logo (rounded card,
   w300) + transparent symbol (drop-shadow, w128) — prefer real assets in
@@ -405,7 +412,8 @@ template):
 - **`"outline"`**: white text + thick black stroke (`WebkitTextStroke` +
   `paintOrder:'stroke fill'`), **no card**, **sentence-case** (write `lines[]`
   normally, not caps), sits lower (`paddingTop` ~330 — may overlap the top of the
-  head, which is fine). The TikTok/MrBeast headline look. Tune `fontSizePx` (51),
+  head, which is fine). The TikTok/MrBeast headline look. Tune `maxFontPx` (51;
+  `fontSizePx` is the same ceiling under its old name and wins if both are set),
   `strokePx` (7), `paddingTop` (330), `lineHeight` (1.06). Drop logo/sign.
 
 All styles are a static hold: on screen from frame 0 (it is the cover), fade
@@ -1171,7 +1179,7 @@ setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vid];\
                    [1:a]adelay=33:all=1[v];\
                    [2:a]volume=0.0445,afade=t=in:st=0:d=0.4,afade=t=out:st=$FADE:d=1.5[m];\
                    [v][m]amix=inputs=2:duration=first:normalize=0[mix];\
-                   [mix]loudnorm=I=-14:TP=-1:LRA=11[out]" \
+                   [mix]loudnorm=I=-14:TP=-2:LRA=11[out]" \
   -map "[vid]" -map "[out]" -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p \
   -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \
   -c:a aac -b:a 192k -ar 48000 -t "$VD" -movflags +faststart ../final.mp4
@@ -1204,8 +1212,8 @@ second colour interpretation is still alive (old `remotion.config.ts`, a range-o
 The re-mux above exists because Remotion's audio drifts, and on a 95s edit it does
 (+660ms by 78s). But the `stacked` caption bakes a click on nearly every word plus
 the flash clicks, and the re-mux throws all of that away — reconstructing ~20 SFX
-by hand from the cue file is guesswork. Correlate first (15s+ windows, or the whole
-clip when it is short): if the offset is CONSTANT across start/middle/end there is
+by hand from the cue file is guesswork. Correlate first with `helpers/audio_offset.py out/render.mp4 ../cut.mp4` (15s
+windows at the head, middle and tail, a bounded lag search, and a verdict): if the offset is CONSTANT across start/middle/end there is
 no drift, and Remotion's own audio keeps the SFX with the sync intact. Measured on
 a 7.6s edit: +42.7ms at the head, the tail and the whole — constant, and only ~10ms
 from the picture's own +33ms lag. There, `-map 0:a` through the same loudnorm beats
@@ -1225,9 +1233,21 @@ constant). Apply the same range fix on the picture as above; the trilha rides un
 Remotion's mix:
 
 ```bash
-[0:a][2:a]…  →  [2:a]volume=0.0445,afade=t=in:st=0:d=0.4,afade=t=out:st=$FADE:d=1.5[m];
-               [0:a][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1:LRA=11[out]
+VD=$(ffprobe -v error -select_streams v:0 -show_entries stream=duration -of default=nw=1:nk=1 out/render.mp4)
+FADE=$(python3 -c "print(f'{$VD-1.5:.3f}')")
+ffmpeg -y -i out/render.mp4 -i public/trilha.mp3 \
+  -filter_complex "[0:v]lutyuv=y=val+1,format=yuv420p,\
+setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vid];\
+                   [1:a]volume=0.0445,afade=t=in:st=0:d=0.4,afade=t=out:st=$FADE:d=1.5[m];\
+                   [0:a][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-2:LRA=11[out]" \
+  -map "[vid]" -map "[out]" -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p \
+  -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \
+  -c:a aac -b:a 192k -ar 48000 -t "$VD" -movflags +faststart ../final.mp4
 ```
+
+The picture chain is the same as in the main recipe, `lutyuv=y=val+1` included:
+the render already carries the right tags, and the +1 is for the luma the
+Chrome → x264 round trip loses, which the tags do not undo.
 
 If the last spoken word runs past the picture (J-cut tail), crossfade the tail of
 `cut.mp4`'s audio (delayed by the measured offset) onto Remotion's audio before the
@@ -1237,11 +1257,14 @@ syllable gets cut.
 If the video has no soundtrack, the same shape without input 2:
 
 ```bash
-ffmpeg -y -i out/render.mp4 -i ../cut.mp4 -filter_complex "[1:a]adelay=33:all=1,loudnorm=I=-14:TP=-1:LRA=11[out]" \
+ffmpeg -y -i out/render.mp4 -i ../cut.mp4 -filter_complex "[1:a]adelay=33:all=1,loudnorm=I=-14:TP=-2:LRA=11[out]" \
   -map 0:v -map "[out]" -c:v copy -c:a aac -b:a 192k -ar 48000 -t "$VD" -movflags +faststart ../final.mp4
 ```
 
 Verify `max_volume ≤ -1 dB` (`-af volumedetect`). Copy to `edit/final.mp4`.
+`TP=-2` in the recipes is what makes that check pass: the AAC encode that
+follows `loudnorm` overshoots the limiter by up to ~0.6 dB, and `TP=-1` was
+measured landing at -0.8 and -0.9 dB on two edits.
 
 ---
 

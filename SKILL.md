@@ -124,6 +124,8 @@ Phase 1:
 - **`transcribe.py <video> --edit-dir <edit> [--language pt] [--model large-v3-turbo]`** — word-level, cached, local (WhisperX + forced alignment). No cap, no chunking. Pass `--language` when you know it — auto-detect costs a pass and can pick wrong on a short clip.
 - **`transcribe_batch.py <videos_dir>`** — every source in a directory, one at a time (local inference already uses every core). Per-file cached, and a failure on one source doesn't lose the ones already done.
 - **`pack_transcripts.py --edit-dir <dir>`** — transcripts → `takes_packed.md` (phrase-level, breaks on ≥0.5s silence). **The** reading view: 1/10 the tokens of raw JSON.
+- **`word_times.py <transcript.json> [--from s --to s]`** — word starts, one line per phrase. The way to read a cue or a window edge off a transcript without opening the raw JSON (Rule 13).
+- **`audio_offset.py <file> <reference>`** — offset of one file's audio against another's at the head, middle and tail, with a CONSTANT / DRIFT verdict. Decides whether Remotion's own audio can be delivered.
 - **`speech_regions.py <video>`** — acoustic speech intervals via silencedetect. The source of truth for cut EDGES (Whisper times drift/stretch). Answers *where* speech is — never *how loud* it is.
 - **`voice_levels.py <video> [--edit-dir <dir>] [--edl edl.json] [--drop-db 5]`** — the source of truth for speech LEVEL. Flags every phrase, run and EDL range ≥5 dB under the speaker's own median and sizes a `gain_db`. It catches what nothing else does: a whispered aside where the transcript is perfect, `speech_regions` says "speech" and `verify_cut` finds no fault — and the viewer still cannot hear it. **Run it before writing the EDL.**
 - **`audio_to_video.py <audio> --dest <videos_dir>`** — a narration file becomes a source (black 1080×1920 picture under the voice), so a faceless edit runs through the same Phase 1.
@@ -607,10 +609,11 @@ only when the user or active workflow authorizes it; otherwise do the work here.
 # PHASE 2 — read the track reference (after the gate)
 
 The cut is approved and the user picked the style in the UI (`preview_style.json`)
-→ **read `references/director.md` first** (the director's pass: theme, beat map,
-scene plan for approval, depth/placement measured per item, hero words,
-lettering, motion, transitions, sound, light, retention, pre-delivery
-checklist), then load **one** track file and build exactly what was picked.
+→ load **one** track file below (what the toolbox is), then **read
+`references/director.md`** (the director's pass: theme, beat map, scene plan for
+approval, depth/placement measured per item, hero words, lettering, motion,
+transitions, sound, light, retention, pre-delivery checklist), and build exactly
+what was picked.
 If `<edit>/roteiro.md` exists, its "Mapa de edição" is the starting scene plan:
 re-time it to the real cut, drop rows whose line was not kept, and still show it
 for approval.

@@ -62,6 +62,15 @@ function buildCues(words: Word[]): Word[][] {
     }
   });
   if (cur.length) cues.push(cur);
+  // a cue never ends on a lone function word ("Já tentei o robô de"): it rides
+  // with the phrase it introduces, unless a pause or punctuation put it there
+  for (let i = 0; i < cues.length - 1; i++) {
+    const c = cues[i];
+    const last = c[c.length - 1];
+    if (c.length > 1 && STOP.test(clean(last.text)) && !isBreak(last.text) && cues[i + 1][0].startMs - last.endMs <= 450) {
+      cues[i + 1].unshift(c.pop() as Word);
+    }
+  }
   return cues;
 }
 
@@ -104,6 +113,8 @@ export const SelectionCaptions: React.FC = () => {
   const y = win?.selectionY ?? C.selectionY ?? 0.72;
   const em = emphasis(cw);
   const color = C.accent ?? '#7aa2ff';
+  // the box closes round the word when it is SPOKEN, not when the phrase appears
+  const picked = em >= 0 && frame >= Math.round((cw[em].startMs / 1000) * fps) - 1;
   const opacity = interpolate(frame, [startOf(cw), startOf(cw) + 3], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
 
   return (
@@ -145,15 +156,19 @@ export const SelectionCaptions: React.FC = () => {
                   letterSpacing: 0,
                   padding: '2px 8px 4px',
                   margin: '0 3px',
-                  background: `${color}33`,
-                  boxShadow: `inset 0 0 0 2px ${color}`,
+                  background: picked ? `${color}33` : 'transparent',
+                  boxShadow: picked ? `inset 0 0 0 2px ${color}` : 'none',
                 }}
               >
                 {clean(t)}
-                <Handle color={color} pos={{left: -4, top: -4}} />
-                <Handle color={color} pos={{right: -4, top: -4}} />
-                <Handle color={color} pos={{left: -4, bottom: -4}} />
-                <Handle color={color} pos={{right: -4, bottom: -4}} />
+                {picked ? (
+                  <>
+                    <Handle color={color} pos={{left: -4, top: -4}} />
+                    <Handle color={color} pos={{right: -4, top: -4}} />
+                    <Handle color={color} pos={{left: -4, bottom: -4}} />
+                    <Handle color={color} pos={{right: -4, bottom: -4}} />
+                  </>
+                ) : null}
               </span>
               {tail}{i < cw.length - 1 ? ' ' : ''}
             </span>
