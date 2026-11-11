@@ -520,7 +520,7 @@ Reference: voice peaks sit around −6…−3 dBFS before loudnorm. Every SFX pe
 - **Delivery**: the default mux drops Remotion's audio — every SFX must be an
   ffmpeg input with `adelay=<frame/fps*1000>` unless Remotion's audio is kept
   after a measured constant offset (`shortform.md` → Soundtrack). Final:
-  loudnorm I=−14 LUFS, TP −1 dB, `max_volume ≤ −1 dB`.
+  loudnorm I=−14 LUFS, TP −2 dB (the AAC encode overshoots), `max_volume ≤ −1 dB`.
 
 ---
 

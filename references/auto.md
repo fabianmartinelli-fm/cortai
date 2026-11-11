@@ -55,6 +55,14 @@ about waiting for the user, this file wins; about craft, they win.
      flag appears. A final word shorter than 80ms whose range has speech after
      it is that case: set its times from the speech region in
      `transcripts/cut.json` before generating `captions.json`.
+   - **`voice_levels.py` flags that are only word tails.** A flag that sits on
+     the last syllable of a phrase or inside a pause, while the phrases
+     themselves measure at or above the median, is the natural fall of the
+     voice, not a quiet take: set no `gain_db` for it. A flag that covers a
+     whole phrase or range is the real case. `verify_cut.py` printing
+     "balanced" for the ranges is the confirmation.
+   - `"voice_master": true` in the EDL, always, in auto. The buyer expects a
+     treated voice and is not there to ask for it.
 2. EDL, render, `verify_cut.py` (steps 6–7). Flags are fixed inside the 3-loop
    cap that step already has.
 3. Machine data for Phase 2: `cut.json`, `captions.json`, `segments.json`,
@@ -64,7 +72,8 @@ about waiting for the user, this file wins; about craft, they win.
    word with its start). The raw JSON stays unread (Hard Rule 13).
 4. **Direct it** (next section): theme lines, beat map, scene plan → `project.md`.
 5. Start the soundtrack in the background (`music_local.py`), build
-   `edit-data.json`, render stills.
+   `edit-data.json`, render two or three stills to catch a broken build (a
+   missing font, a wrong `fps`). Those stills are not a review round.
 6. **Self-review rounds** (section below), then the full render and the mux.
 7. Phase 3 caption (`post.json`), `timer.py stop`, `cost_report.py`.
 8. Deliver: the file, then at most eight lines — what the video is, the look
@@ -99,7 +108,9 @@ Rules: a layout window starts and ends on a take cut (`segments.json` times,
 exactly); never two windows of the same layout back to back unless the graphic
 is one continuous idea; the hook window and the CTA are `full`; between 40%
 and 65% of the runtime sits in a layout window. Fewer and the video is a
-talking head with decorations; more and the speaker disappears.
+talking head with decorations; more and the speaker disappears. A video of
+any length may end inside a layout window when its last sentence is not the
+CTA; the graphic then holds its final state to the last frame.
 
 **Which layout for which source.** `pip` gives the graphic a card 910px tall
 (1170 without a title). Only a source that fills that height belongs there: a
@@ -108,8 +119,8 @@ and grows. Every other library graphic is a 420px block and sits lost in a
 `pip` card: put it in a `panel`.
 
 **The CTA is one sentence, and it is never bare.** The CTA is only the sentence
-that asks for the action; an explanation that comes before it is a beat like
-any other and gets its layout. It carries no chapter title. What it shows:
+that asks for the action; an explanation that comes before or after it (what
+happens once you click) is a beat like any other and gets its layout. It carries no chapter title. What it shows:
 
 - he asks to follow → `followCta` (a follow button tapped on the word);
 - he asks for a comment with a keyword → a `panel` with `graphic:comment`, the
@@ -134,8 +145,8 @@ with nothing on screen but the caption, so:
   very end the headline's fade-out is the last thing on screen.
 
 **A chapter title on every beat after the hook.** Eyebrow (2–4 words, where we
-are in the argument) plus a title of 2–3 words that names the beat's point, one
-word in the accent. The title is the beat in the viewer's own words, never the
+are in the argument) plus a title of 1–3 words that names the beat's point, one
+word in the accent (a one-word title takes `strike` or no accent). The title is the beat in the viewer's own words, never the
 caption repeated: the caption says what he says, the title says what it means.
 `strike: true` on the thing the video says you no longer need. Titles change on
 cuts. None inside `hook.endSec`.
@@ -146,7 +157,17 @@ profile has a brand colour), `outline` otherwise; `zoomCuts` on (every cut),
 `zoomAuto` on, `tracking` off; `flashCut` off (chapter titles already mark the
 beats, and both together read as a strobe); `sfx` on; `musicAI` on, with
 `music_local.py --check` run at the start so a missing engine is known before
-the render, not after. Record them in `state.json.style` as the gated flow does.
+the render, not after. Record them in `state.json.style` as the gated flow does, with
+`"edit": "layouts"` and `"captions": "selecao"` when those are the picks. The
+Estilo tab does not list either yet and shows no selection for them; that is
+expected, not an error to fix.
+
+**The profile's Extras.** When `~/.cortai/perfil.md` points to another skill
+for voice (a content or brand skill), read it for tone, vocabulary and what
+never to say, and apply that to the headline, the titles and the Phase-3
+caption. Its approval steps and questions do not run in auto, and nothing it
+mentions (a handle, a link, an offer) goes on screen unless the narration
+says it.
 
 **Captions.** `selecao` for an explanatory or business register (the default in
 auto: it is quiet, and the selection box does the emphasis). `stacked` for high
@@ -202,9 +223,11 @@ company name or none.
 - `followCta`: `start`/`end` of the CTA sentence, `at` the word that asks.
 - `layouts[].src`: `graphic:<name>` (library below), or an image / video under
   `public/` (`fit` cover|contain). `zoom` and `focusY` place the speaker in his
-  card: `focusY` is the SOURCE y that lands at the card's top. Measure it on a
-  frame of `cut.mp4` (hair top minus ~40px), the default fits a head starting
-  near y 340.
+  card: `focusY` is the SOURCE y that lands at the card's top. The default is
+  300, which fits a head starting near y 340. To measure: one
+  `contact_sheet.py cut.mp4 --times <middle of the window>`, read the y of the
+  hair top (sheet pixels × 1920 / tile height) and subtract 40. Being 30px off
+  either way is fine; the card has that much margin.
 - Caption position per layout: `panel` → `selectionY` 0.4375 (the gap between
   the cards; `stackedOffsetY` −0.062 for stacked), `pip` → 0.63.
 - A window with an overlapping chapter starts its graphic card at y 330, without
@@ -224,16 +247,17 @@ opens: give it the word's real time and let the clamp place it.
 | `chat` | a text bubble, an audio bubble, a reply typed then sent | `msg`, `audio`, `ask` | `message`, `reply` |
 | `assemble` | two inputs merge into a card of rows; the last row is flagged; the title swaps | `junta`, `falta`, `rascunho` | `inputs[2]`, `title`, `titleAfter`, `rows[3]`, `missing` |
 | `approve` | a draft with three value rows ticked, a button pressed, then sent | `valores`, `aprova`, `cliente` | `title`, `currency`, `button[3]` |
-| `checklist` | up to three rows ticked on their words | — | `items[{text, at}]` |
+| `checklist` | up to three rows ticked on their words; `mark: "x"` crosses and strikes them instead | — | `items[{text, at}]`, `mark` |
 | `grid` | nine tiles; the centre lights first, the others follow | `pequeno`, `ajuda` | `label` |
 | `compare` | two columns; on the cue the left dims and the right lights and ticks | `right` | `left{label, items[3]}`, `right{label, items[3]}` |
-| `nodes` | a hub and up to four branches, each line drawn then its card | — | `hub`, `branches[{label, at}]` |
+| `nodes` | a hub and two to four branches, each line drawn then its card; in a `pip` an odd last branch sits centred | — | `hub`, `branches[{label, at}]` |
 | `counter` | one spoken number counting to its value, sized to fit | `count` | `to`, `prefix`, `suffix`, `label`, `eyebrow` |
 | `wall` | a tilted wall of tiles drifting past, with a counter pill | `count` | `images[]` (optional), `label`, `count{to, prefix, suffix}` |
 | `comment` | the CTA acted out: keyword typed in a comment box, sent, the DM arrives | `type`, `send`, `dm` | `keyword`, `placeholder`, `dm` |
 
 Picking one: a contrast the speaker draws ("antes… agora…") → `compare`; a
-tool that does several things → `nodes`; a number he says → `counter` (only a
+tool that does several things → `nodes`; what something is not, or who it is
+not for ("não é curso, não é pra quem…") → `checklist` with `mark: "x"`; a number he says → `counter` (only a
 number that is in the narration, formatted pt-BR by the component); volume or
 repetition ("toda semana", "dezenas de pedidos") → `wall`; "comenta X que eu te
 mando" → `comment`, in the CTA and nowhere else.

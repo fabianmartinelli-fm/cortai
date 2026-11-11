@@ -801,6 +801,9 @@ const ChecklistG: React.FC<G> = ({f, at, p}) => {
   const items = (p.items as {text: string; at: string | number}[]) ?? [
     {text: 'Testar com alguns pedidos', at: 'teste'}, {text: 'Ficou mais rápido?', at: 'rapido'}, {text: 'Informações certas?', at: 'certas'}];
   const rows: [string, number][] = items.slice(0, 3).map((it) => [it.text, at(it.at)]);
+  // mark: "x" turns the ticks into crosses and strikes the row: a list of what
+  // something is NOT, or of what the viewer no longer needs
+  const cross = p.mark === 'x';
   return (
     <>
       {rows.map(([t, c], i) => {
@@ -808,12 +811,16 @@ const ChecklistG: React.FC<G> = ({f, at, p}) => {
         const d = ent(f, c, 10);
         return (
           <div key={t} style={{position: 'absolute', left: 80, top: 198 + i * 138, width: 920, height: 116, borderRadius: 30, background: CARD,
-            border: `2px solid ${d > 0 ? ACC : LINE}`, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 28, padding: '0 34px',
-            fontSize: 46, fontWeight: 600, opacity: p * (0.6 + 0.4 * d), translate: `0px ${(1 - p) * 20}px`}}>
+            border: `2px solid ${d > 0 && !cross ? ACC : LINE}`, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 28, padding: '0 34px',
+            fontSize: 46, fontWeight: 600, opacity: p * (cross ? 1 - 0.45 * d : 0.6 + 0.4 * d), translate: `0px ${(1 - p) * 20}px`,
+            textDecoration: cross && d > 0.5 ? 'line-through' : 'none'}}>
             <Pop at={c} src="tick.mp3" />
             <div style={{width: 60, height: 60, borderRadius: 30, border: `3px solid ${d > 0 ? ACC : 'rgba(255,255,255,0.4)'}`, boxSizing: 'border-box',
-              background: `rgba(255,82,0,${d})`, display: 'flex', alignItems: 'center', justifyContent: 'center', scale: String(1 + 0.12 * Math.sin(Math.PI * d))}}>
-              <Check p={d} size={38} />
+              background: cross ? 'transparent' : `rgba(255,82,0,${d})`, display: 'flex', alignItems: 'center', justifyContent: 'center', scale: String(1 + 0.12 * Math.sin(Math.PI * d))}}>
+              {cross ? (
+                <svg width={34} height={34} viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke={ACC} strokeWidth={3.4}
+                  strokeLinecap="round" strokeDasharray={40} strokeDashoffset={40 * (1 - d)} /></svg>
+              ) : <Check p={d} size={38} />}
             </div>
             {t}
           </div>
@@ -956,7 +963,10 @@ const NodesG: React.FC<G> = ({f, at, p, H}) => {
   const tall = H > 500;
   const w = tall ? 400 : 300, hgt = tall ? 130 : 100, hw = tall ? 340 : 280, hh = tall ? 190 : 160;
   const cy = 190 + H / 2;
-  const pos = (i: number) => [i % 2 ? 1020 - w : 60, i < 2 ? 190 : 190 + H - hgt];
+  // an odd last branch in a tall block sits centred under (or over) the hub, so
+  // three branches do not leave a corner of the card empty
+  const mid = (i: number) => tall && br.length % 2 === 1 && i === br.length - 1;
+  const pos = (i: number) => [mid(i) ? 540 - w / 2 : i % 2 ? 1020 - w : 60, i < 2 ? 190 : 190 + H - hgt];
   return (
     <>
       <svg width={1080} height={190 + H + 40} style={{position: 'absolute', left: 0, top: 0}}>
@@ -967,8 +977,9 @@ const NodesG: React.FC<G> = ({f, at, p, H}) => {
           // short block: out of the hub's side; tall block: out of its top or bottom
           const x1 = tall ? (i % 2 ? 600 : 480) : (i % 2 ? 540 + hw / 2 : 540 - hw / 2);
           const y1 = tall ? cy + (i < 2 ? -hh / 2 : hh / 2) : cy;
-          const path = tall ? `M${x1} ${y1} V${y2} H${x2}` : `M${x1} ${y1} H${(x1 + x2) / 2} V${y2} H${x2}`;
-          const len = Math.abs(x2 - x1) + Math.abs(y2 - y1) + 40;
+          const yEdge = i < 2 ? y + hgt : y;
+          const path = mid(i) ? `M540 ${y1} V${yEdge}` : tall ? `M${x1} ${y1} V${y2} H${x2}` : `M${x1} ${y1} H${(x1 + x2) / 2} V${y2} H${x2}`;
+          const len = mid(i) ? Math.abs(yEdge - y1) + 10 : Math.abs(x2 - x1) + Math.abs(y2 - y1) + 40;
           return <path key={i} d={path} fill="none" stroke={ACC} strokeWidth={4} strokeLinecap="round"
             strokeDasharray={len} strokeDashoffset={len * (1 - d)} style={{filter: `drop-shadow(0 0 8px ${ACC})`}} />;
         })}

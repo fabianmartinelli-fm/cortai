@@ -157,6 +157,10 @@ An unchecked box is an explicit NO, not a silence. Copy the picks into
      ffmpeg -v info -i cut.mp4 -vf "select='between(n,344,358)',setpts=N/30/TB,scdet=threshold=0" \
        -an -f null - 2>&1 | grep scd.score
      ```
+     Some ffmpeg builds report the spike one frame late (113 for a cut at
+     112, on all five cuts of one edit). A constant +1 on every cut is that,
+     not a wrong `segments.json`; settle a doubt with a frame difference
+     (`tblend=all_mode=difference` on the same range), which has no such lag.
      In the RENDER the same cut lands one frame later — that is the
      `OffthreadVideo` lag `VIDEO_LAG` exists for. Both numbers together are the
      proof: cut spike at frame F in cut.mp4, at F+1 in the render, overlay
@@ -1246,7 +1250,8 @@ setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vid];\
 ```
 
 The picture chain is the same as in the main recipe, `lutyuv=y=val+1` included:
-the render already carries the right tags, and the +1 is for the luma the
+the render's pixels are already BT.709 (its tags may still read `unknown`, and
+`setparams` is what writes them), and the +1 is for the luma the
 Chrome → x264 round trip loses, which the tags do not undo.
 
 If the last spoken word runs past the picture (J-cut tail), crossfade the tail of
