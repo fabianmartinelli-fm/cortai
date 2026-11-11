@@ -75,7 +75,9 @@ about waiting for the user, this file wins; about craft, they win.
    `edit-data.json`, render two or three stills to catch a broken build (a
    missing font, a wrong `fps`). Those stills are not a review round.
 6. **Self-review rounds** (section below), then the full render and the mux.
-7. Phase 3 caption (`post.json`), `timer.py stop`, `cost_report.py`.
+7. `helpers/audio_audit.py final.mp4` (loudness, true peak, silent tail,
+   dropouts; a FAIL is fixed in the mux, not reported and shipped). Then the
+   Phase 3 caption (`post.json`), `timer.py stop`, `cost_report.py`.
 8. Deliver: the file, then at most eight lines — what the video is, the look
    that was chosen and why in one line each, what was measured, and what was
    **not** verified. The editor cannot hear: music taste and SFX level are
@@ -196,6 +198,7 @@ company name or none.
   "text": "A IA que atende o WhatsApp da minha empresa",
   "maxFontPx": 78, "paddingTop": 250},     // outline only, see below
 "followCta": {"start": 21.0, "end": 26.5, "at": 23.4},   // at = the word "segue"
+"hits": [15.8],                           // the 1-3 peaks of the video, see Sound
 "captions": {"enabled": true, "style": "selecao", "accent": "#a437fa",
   "selectionY": 0.72,                       // pill centre; 0.19 on a faceless video
   "windows": [{"start": 3.2333, "end": 9.6667, "selectionY": 0.4375}]},  // one per layout window
@@ -262,7 +265,25 @@ number that is in the narration, formatted pt-BR by the component); volume or
 repetition ("toda semana", "dezenas de pedidos") → `wall`; "comenta X que eu te
 mando" → `comment`, in the CTA and nowhere else.
 
-**Sound.** Each graphic and each `world` prop plays one quiet sound per step, on
+**Sound has a shape, not a level.** A sound on every step at one volume and a
+music bed that never moves is the audio version of a slide. Three decisions,
+made per video:
+
+- **Pick the peaks.** One to three moments that matter (the number landing,
+  the turn of the argument, the CTA word). Write their times in `hits`. The
+  mux dips the music around each one, so the ear is told where the peak is:
+  `DUCK=$(uv run python helpers/duck_mix.py <edit> --db 8)` and the recipes in
+  `shortform.md` take `${DUCK}`. More than three and none of them is a peak.
+- **Step sounds are tiered against the voice**, not set by hand: `tick` (a row,
+  a count) 21 dB under the voice's peak, `step` (a bubble, a card) 18 dB,
+  `hit` (a counter landing, the comment sent, the follow button) 13 dB. The
+  components pick the tier; a new component passes `level`, never a volume.
+- **The music sits on the frame grid.** Ask `music_local.py` for a tempo whose
+  beat is a whole number of frames: at 30 fps, 90 bpm (20 frames), 100 (18) or
+  120 (15); at 24 fps, 90 (16) or 120 (12). Calm or explanatory → 90 or 100;
+  energetic → 120. A tempo off the grid drifts against every cut.
+
+Each graphic and each `world` prop plays one quiet sound per step, on
 the frame the step lands (pop for a bubble or card, tick for a row or a count,
 a soft swoosh for a page or a column change, an impact when a counter lands).
 They are part of the component, not authored per video, and `"sfx": false`

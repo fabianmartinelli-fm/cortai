@@ -1181,7 +1181,7 @@ ffmpeg -y -i out/render.mp4 -i ../cut.mp4 -i public/trilha.mp3 \
   -filter_complex "[0:v]lutyuv=y=val+1,format=yuv420p,\
 setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vid];\
                    [1:a]adelay=33:all=1[v];\
-                   [2:a]volume=0.0445,afade=t=in:st=0:d=0.4,afade=t=out:st=$FADE:d=1.5[m];\
+                   [2:a]volume=0.0445,${DUCK},afade=t=in:st=0:d=0.4,afade=t=out:st=$FADE:d=1.5[m];\
                    [v][m]amix=inputs=2:duration=first:normalize=0[mix];\
                    [mix]loudnorm=I=-14:TP=-2:LRA=11[out]" \
   -map "[vid]" -map "[out]" -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p \
@@ -1242,7 +1242,7 @@ FADE=$(python3 -c "print(f'{$VD-1.5:.3f}')")
 ffmpeg -y -i out/render.mp4 -i public/trilha.mp3 \
   -filter_complex "[0:v]lutyuv=y=val+1,format=yuv420p,\
 setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vid];\
-                   [1:a]volume=0.0445,afade=t=in:st=0:d=0.4,afade=t=out:st=$FADE:d=1.5[m];\
+                   [1:a]volume=0.0445,${DUCK},afade=t=in:st=0:d=0.4,afade=t=out:st=$FADE:d=1.5[m];\
                    [0:a][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-2:LRA=11[out]" \
   -map "[vid]" -map "[out]" -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p \
   -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \
@@ -1266,7 +1266,14 @@ ffmpeg -y -i out/render.mp4 -i ../cut.mp4 -filter_complex "[1:a]adelay=33:all=1,
   -map 0:v -map "[out]" -c:v copy -c:a aac -b:a 192k -ar 48000 -t "$VD" -movflags +faststart ../final.mp4
 ```
 
-Verify `max_volume ≤ -1 dB` (`-af volumedetect`). Copy to `edit/final.mp4`.
+`${DUCK}` in both recipes is the music dip around the picked peaks:
+`DUCK=$(uv run python <skill>/helpers/duck_mix.py <edit> --db 8)` before the
+ffmpeg call. It reads `hits`, `followCta.at`, hero words and tagged stage items
+from `edit-data.json`, and prints `anull` when there are none, so the recipe
+runs either way. Never leave `${DUCK}` unset: an empty filter breaks the graph.
+
+Verify with `helpers/audio_audit.py ../final.mp4` (loudness, true peak, silent
+tail, dropouts) and `max_volume ≤ -1 dB` (`-af volumedetect`). Copy to `edit/final.mp4`.
 `TP=-2` in the recipes is what makes that check pass: the AAC encode that
 follows `loudnorm` overshoots the limiter by up to ~0.6 dB, and `TP=-1` was
 measured landing at -0.8 and -0.9 dB on two edits.

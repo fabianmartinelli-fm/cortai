@@ -641,9 +641,24 @@ const Check: React.FC<{p: number; size?: number; color?: string}> = ({p, size = 
   </svg>
 );
 
-const Pop: React.FC<{at: number; src?: string; volume?: number}> = ({at, src = 'pop.mp3', volume = 0.12}) => (
+// Sound levels are set against the voice, in dB under its peak (taken as -3 dBFS
+// after the voice master), from each file's measured peak. Three tiers:
+//   tick  -21  a row ticking, a count stepping: texture, barely there
+//   step  -18  a bubble, a card, a page: the default
+//   hit   -13  the one or two moments of a video that deserve to be heard
+//              (a counter landing, the comment sent, the follow button pressed)
+// A sound on every step at one level makes the hits indistinguishable; the tiers
+// are what keep them apart. Do not pass raw volumes.
+const SFX_PEAK: Record<string, number> = {
+  'pop.mp3': -4.1, 'tick.mp3': -3.1, 'click.mp3': -4.9, 'ui-pop.mp3': -3.0, 'impact.mp3': -3.2,
+  'swoosh-soft.mp3': -3.0, 'swoosh-fast.mp3': -3.0, 'whoosh.mp3': -2.3,
+};
+const SFX_LEVEL = {tick: -21, step: -18, hit: -13} as const;
+const sfxVolume = (src: string, level: keyof typeof SFX_LEVEL) =>
+  10 ** ((-3 + SFX_LEVEL[level] - (SFX_PEAK[src] ?? -3)) / 20);
+const Pop: React.FC<{at: number; src?: string; level?: keyof typeof SFX_LEVEL}> = ({at, src = 'pop.mp3', level}) => (
   <Sequence from={Math.max(0, at)} layout="none">
-    <Sfx src={src} volume={volume} />
+    <Sfx src={src} volume={sfxVolume(src, level ?? (src === 'tick.mp3' ? 'tick' : 'step'))} />
   </Sequence>
 );
 
@@ -748,7 +763,7 @@ const MontagemG: React.FC<G> = ({f, at, p}) => {
   const draft = ent(f, r, 16);
   return (
     <>
-      <Pop at={j} src="whoosh.mp3" volume={0.09} /><Pop at={m} src="ui-pop.mp3" /><Pop at={r} />
+      <Pop at={j} src="whoosh.mp3" /><Pop at={m} src="ui-pop.mp3" /><Pop at={r} />
       {inputs.slice(0, 2).map((t, i) => (
         <div key={t} style={{position: 'absolute', left: 60, top: 250 + i * 150, width: 310, height: 104, borderRadius: 28,
           background: '#20232b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44, fontWeight: 600,
@@ -789,7 +804,7 @@ const AprovacaoG: React.FC<G> = ({f, at, p}) => {
   const dip = 1 - 0.06 * Math.sin(Math.PI * clamp((f - a) / 8, 0, 1));
   return (
     <>
-      <Pop at={v} src="tick.mp3" /><Pop at={a} src="click.mp3" volume={0.14} /><Pop at={c} src="ui-pop.mp3" />
+      <Pop at={v} src="tick.mp3" /><Pop at={a} src="click.mp3" level="hit" /><Pop at={c} src="ui-pop.mp3" />
       <div style={{position: 'absolute', left: 80, top: 190, width: 920, height: 425, borderRadius: 32, background: CARD, border: `2px solid ${LINE}`,
         boxSizing: 'border-box', padding: '28px 40px', opacity: on, translate: `0px ${(1 - on) * 22}px`, boxShadow: '0 18px 50px rgba(0,0,0,0.5)'}}>
         <div style={{fontSize: 40, fontWeight: 600, color: MUTED, marginBottom: 8}}>{S(p, 'title', 'Rascunho do orçamento')}</div>
@@ -908,7 +923,7 @@ const CompareG: React.FC<G> = ({f, at, p}) => {
       </div>
     );
   };
-  return <><Pop at={at('right')} src="swoosh-soft.mp3" volume={0.09} />{[L, R].map(col)}</>;
+  return <><Pop at={at('right')} src="swoosh-soft.mp3" />{[L, R].map(col)}</>;
 };
 
 // a tilted wall of tiles drifting past ("50 horas de curso", "milhares de pedidos") with a counter pill
@@ -959,7 +974,7 @@ const CounterG: React.FC<G> = ({f, at, p}) => {
   return (
     <div style={{position: 'absolute', left: 60, top: 190, width: 960, height: 420, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
       opacity: inP, translate: `0px ${(1 - inP) * 20}px`}}>
-      <Pop at={a} src="tick.mp3" /><Pop at={a + 30} src="impact.mp3" volume={0.1} />
+      <Pop at={a} src="tick.mp3" /><Pop at={a + 30} src="impact.mp3" level="hit" />
       {p.eyebrow ? <div style={{fontSize: 32, fontWeight: 600, letterSpacing: 6, color: MUTED}}>{S(p, 'eyebrow', '').toUpperCase()}</div> : null}
       {/* sized by the FINAL string so it never wraps or grows while counting (Poppins 900 ≈ 0.66em per glyph) */}
       <div style={{fontSize: Math.min(190, 940 / (0.66 * (S(p, 'prefix', '') + fmt((p.to as number) ?? 0) + S(p, 'suffix', '')).length)), fontWeight: 900, lineHeight: 1.1,
@@ -1031,7 +1046,7 @@ const CommentG: React.FC<G> = ({f, at, p}) => {
   const inP = ent(f, 2, 12);
   return (
     <>
-      <Pop at={s} src="click.mp3" volume={0.14} /><Pop at={m} src="ui-pop.mp3" />
+      <Pop at={s} src="click.mp3" level="hit" /><Pop at={m} src="ui-pop.mp3" />
       <div style={{position: 'absolute', left: 70, top: 230, width: 940, height: 124, borderRadius: 62, background: '#fff', color: '#15171c', boxSizing: 'border-box',
         display: 'flex', alignItems: 'center', padding: '0 20px 0 44px', fontSize: 50, fontWeight: n ? 900 : 600, opacity: inP, translate: `0px ${(1 - inP) * 20}px`,
         boxShadow: '0 18px 50px rgba(0,0,0,0.5)'}}>
@@ -1185,7 +1200,7 @@ const FollowCta: React.FC<FollowCtaData> = ({start, end, at}) => {
   const dip = 1 - 0.07 * Math.sin(Math.PI * clamp((f - tap) / 8, 0, 1));
   return (
     <AbsoluteFill style={{alignItems: 'center', fontFamily}}>
-      <Pop at={a + tap} src="click.mp3" volume={0.14} />
+      <Pop at={a + tap} src="click.mp3" level="hit" />
       <div style={{marginTop: 212, height: 100, padding: '0 52px', borderRadius: 50, display: 'flex', alignItems: 'center', gap: 16, fontSize: 48, fontWeight: 900,
         background: on > 0.5 ? ACC : '#fff', color: on > 0.5 ? '#fff' : '#0a0a0c', opacity: p * out, translate: `0px ${(1 - p) * -24}px`, scale: String(dip),
         boxShadow: '0 16px 44px rgba(0,0,0,0.45)'}}>

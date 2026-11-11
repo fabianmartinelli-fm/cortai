@@ -7,6 +7,8 @@ around every "hit" so the impact / riser landing / hero word reads.
     python3 helpers/duck_mix.py --selftest
 
 Hits (seconds on the cut timeline, from remotion/public/edit-data.json):
+  * hits[] — a top-level list of seconds: the one to three moments the director
+    picked as the peaks of the video (auto mode writes this). `followCta.at` counts too.
   * stage[] items tagged with a riser or impact — `sfx` (string/list/dict) mentioning
     "riser"/"impact", or an `impact`/`riser` key. The hit is `impactAt` / `hitAt` if
     present, else the item's `start` (a riser lands on the reveal = start). --all-stage
@@ -53,7 +55,10 @@ def _tagged(item: dict) -> bool:
 
 
 def hits_from(data: dict, all_stage: bool = False) -> list[float]:
-    h: list[float] = []
+    h: list[float] = [float(t) for t in data.get("hits") or [] if isinstance(t, (int, float))]
+    t = (data.get("followCta") or {}).get("at")
+    if isinstance(t, (int, float)):
+        h.append(float(t))
     for it in data.get("stage") or []:
         if all_stage or _tagged(it):
             t = it.get("impactAt", it.get("hitAt", it.get("start")))
@@ -97,6 +102,7 @@ def _selftest() -> None:
     assert duck_filter([]) == "anull"
     assert hits_from({"stage": [{"start": 1, "sfx": "riser"}, {"start": 2}], "captions": {"hero": [{"start": 1.02}, {"start": 5}]},
                       "transitions": [{"at": 8}]}) == [1.0, 5.0, 8.0]
+    assert hits_from({"hits": [3.5, "x"], "followCta": {"at": 9}}) == [3.5, 9.0]
     r = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=f=440:sample_rate={sr}:duration=10", "-af", filt,
                         "-f", "f32le", "-ac", "1", "-"], capture_output=True)
     assert r.returncode == 0, r.stderr.decode()[-400:]
