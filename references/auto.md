@@ -76,7 +76,9 @@ about waiting for the user, this file wins; about craft, they win.
    missing font, a wrong `fps`). Those stills are not a review round.
 6. **Self-review rounds** (section below), then the full render and the mux.
 7. `helpers/audio_audit.py final.mp4` (loudness, true peak, silent tail,
-   dropouts; a FAIL is fixed in the mux, not reported and shipped). Then the
+   dropouts; a FAIL is fixed in the mux, not reported and shipped) and
+   `helpers/rhythm_check.py <edit> --video final.mp4` once more on the
+   delivered file. Then the
    Phase 3 caption (`post.json`), `timer.py stop`, `cost_report.py`.
 8. Deliver: the file, then at most eight lines — what the video is, the look
    that was chosen and why in one line each, what was measured, and what was
@@ -390,13 +392,23 @@ a convergence loop, so it has a ceiling agreed in advance and it stops there.
 - **Ceiling:** `rodadas` in `<videos_dir>/.claude/loop/config.json`
   (`{"cortai": {"rodadas": 2}}`); **2** when the file does not say. `0` means
   build once and report the findings without fixing.
+- **Numbers before eyes.** Each round opens with
+  `helpers/rhythm_check.py <edit>`: the longest stretch with nothing changing
+  (over 6 s fails), the share of the runtime in layout windows, how long the
+  ending runs bare, how many peaks were picked. A FAIL there is a finding of
+  the round, fixed in `edit-data.json` like any other. It reads the plan, so
+  it runs before anything is rendered.
 - **A round:** one contact sheet with the peak frame of every layout window,
   every chapter title and frame 0, read at 360px wide. `contact_sheet.py` reads
   a video, not PNG stills, so render a small preview once per round and sheet
   that: `npx remotion render Reels out/preview.mp4 --scale=0.34 --crf=30`, then
   `contact_sheet.py out/preview.mp4 --times …`. It is a few times faster than
   the full render and shows motion bugs a still cannot.
-  Check, in this order: nothing over the eyes or mouth; every string readable
+  **Describe every frame of the sheet in one sentence before judging any of
+  them** (what is on screen, what the eye goes to first, whether it would pass
+  as a slide). Written down, in `project.md`. A frame described is a frame
+  looked at; a sheet glanced at is how a broken frame gets called fine.
+  Then check, in this order: nothing over the eyes or mouth; every string readable
   and spelled right; captions clear of cards and titles; the cover names the
   subject; no two neighbouring windows that look the same; steps landed (the
   graphic at its last cue shows its final state). List the findings, fix them
@@ -405,6 +417,9 @@ a convergence loop, so it has a ceiling agreed in advance and it stops there.
   out/rN_<frame>.jpg --frame=<n> --scale=0.4` for each fixed frame, read
   together. A new preview is needed only when the fix changed motion or
   timing (a cue, a window edge), not a size or a string.
+- **Report what was checked, never that it is good.** The delivery quotes the
+  numbers from `rhythm_check.py` and `audio_audit.py` and lists what stayed
+  open. "Ficou ótimo" is not a finding.
 - **Stop** when a round finds nothing, or at the ceiling. At the ceiling, ship
   the best version and list what is still open in the delivery message. Never
   run an extra round "to be safe", and never ask for one mid-run.

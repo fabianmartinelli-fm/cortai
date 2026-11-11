@@ -125,6 +125,7 @@ Phase 1:
 - **`transcribe_batch.py <videos_dir>`** — every source in a directory, one at a time (local inference already uses every core). Per-file cached, and a failure on one source doesn't lose the ones already done.
 - **`pack_transcripts.py --edit-dir <dir>`** — transcripts → `takes_packed.md` (phrase-level, breaks on ≥0.5s silence). **The** reading view: 1/10 the tokens of raw JSON.
 - **`word_times.py <transcript.json> [--from s --to s]`** — word starts, one line per phrase. The way to read a cue or a window edge off a transcript without opening the raw JSON (Rule 13).
+- **`rhythm_check.py <edit> [--video final.mp4]`** — the direction rules as numbers: longest stretch with nothing changing, share of the runtime in layout windows, bare ending, picked peaks, and with `--video` any frozen picture. Exit 1 on a FAIL.
 - **`audio_audit.py <final.mp4>`** — loudness, true peak, silence at the head and tail, dropouts, each with a verdict; exit 1 on a FAIL. The editor's ears.
 - **`audio_offset.py <file> <reference>`** — offset of one file's audio against another's at the head, middle and tail, with a CONSTANT / DRIFT verdict. Decides whether Remotion's own audio can be delivered.
 - **`speech_regions.py <video>`** — acoustic speech intervals via silencedetect. The source of truth for cut EDGES (Whisper times drift/stretch). Answers *where* speech is — never *how loud* it is.
