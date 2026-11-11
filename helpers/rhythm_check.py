@@ -81,6 +81,8 @@ def report(data, segments, dur):
 def frozen(video):
     r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(video), "-an", "-vf",
                         "scale=270:-2,freezedetect=n=-55dB:d=0.6", "-f", "null", "-"], capture_output=True, text=True)
+    if r.returncode:   # a missing or unreadable file must not read as "nothing frozen"
+        raise SystemExit("ffmpeg could not read the video: " + r.stderr.strip()[-200:])
     starts = re.findall(r"freeze_start: ([\d.]+)", r.stderr)
     durs = re.findall(r"freeze_duration: ([\d.]+)", r.stderr)
     spans = [f"{float(s):.1f} s for {float(d):.1f} s" for s, d in zip(starts, durs)]

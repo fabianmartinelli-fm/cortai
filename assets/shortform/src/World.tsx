@@ -97,7 +97,10 @@ const SceneView: React.FC<{sc: WScene; T: (typeof THEMES)[string]}> = ({sc, T}) 
   const n = Math.max(1, Math.round(sc.end * fps) - a);
   const f = frame - a;
   const at: At = (k) => Math.max(2, Math.round((typeof k === 'number' ? k : sc.cues?.[k ?? ''] ?? sc.start) * fps) - a - 2);
-  const t = interpolate(f, [0, n], [0, 1], {extrapolateRight: 'clamp', easing: INOUT});
+  // linear on purpose: a drift has no ease. An in-out curve parks the camera for the
+  // first and last half second of every scene, and a parked camera over a prop that
+  // has finished its steps is a still frame (rhythm_check.py --video found six).
+  const t = interpolate(f, [0, n], [0, 1], {extrapolateRight: 'clamp'});
   // default: start close enough that the prop fills ~60% of the width, push in a little
   // (z 260 clipped the 900px monitor at the frame edge — 160 is the ceiling for the widest prop)
   const c0 = {z: 70, ry: -5, y: 30, ...sc.camera?.from};
