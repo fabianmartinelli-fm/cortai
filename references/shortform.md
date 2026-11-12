@@ -159,8 +159,15 @@ An unchecked box is an explicit NO, not a silence. Copy the picks into
      ```
      Some ffmpeg builds report the spike one frame late (113 for a cut at
      112, on all five cuts of one edit). A constant +1 on every cut is that,
-     not a wrong `segments.json`; settle a doubt with a frame difference
-     (`tblend=all_mode=difference` on the same range), which has no such lag.
+     not a wrong `segments.json`; settle a doubt with a frame difference,
+     which has no such lag:
+     ```bash
+     ffmpeg -v info -i cut.mp4 -vf "trim=start_frame=160:end_frame=172,setpts=PTS-STARTPTS,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG" \
+       -an -f null - 2>&1 | grep YAVG
+     ```
+     The n-th value printed (counting from 1) is the difference between frames
+     `start+n-1` and `start+n`; the cut is the frame `start+n` of the spike
+     (measured: values near 1, one at 17.4 as the 5th line, cut at 165).
      In the RENDER the same cut lands one frame later — that is the
      `OffthreadVideo` lag `VIDEO_LAG` exists for. Both numbers together are the
      proof: cut spike at frame F in cut.mp4, at F+1 in the render, overlay

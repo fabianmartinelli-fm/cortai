@@ -63,7 +63,11 @@ chips in the tab and should already appear inside the captions.
   "eu uso") and the register the video already has.
 - **Do not repeat the CTA across networks mechanically.** Each network gets the
   action that works there: follow and save on Instagram, comment on TikTok,
-  subscribe on YouTube.
+  subscribe on YouTube. When the profile has a default CTA (a keyword to
+  comment, a link, a DM), that action wins on every network: adapt its wording
+  and place per network, never swap it for another action. The per-network
+  actions above are for a profile with no CTA. When the video's own narration
+  asks for something, the caption asks for the same thing.
 
 ## Output — `<edit>/post.json`
 

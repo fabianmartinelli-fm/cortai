@@ -110,6 +110,17 @@ inteiro com um cenário 3D e objetos que contam a história.
 | **Fase 2 — Visual** | Legenda animada, headline de capa, câmera dinâmica (zoom nos cortes e aproximação lenta), efeitos, gráficos, palavras atrás de você, efeitos sonoros e trilha com IA. |
 | **Fase 3 — Postagem** | Legenda de Instagram, TikTok, YouTube Shorts (com título) e LinkedIn, hashtags e palavras-chave, para editar e copiar na aba Postagem. |
 
+### Novidades da versão 2.1.1
+
+- Novo gráfico de caixa de entrada: conversas esperando resposta, com a
+  etiqueta que vira "queria comprar". A biblioteca passa a ter 11 gráficos.
+- Os gráficos de lista, botão e grade seguem a cor de destaque escolhida, não
+  mais um laranja fixo.
+- Título de capítulo riscado legível também sobre parede clara.
+- Ajustes no modo automático achados no teste de ponta a ponta: final do vídeo
+  sem respiração sobrando, vídeo sem chamada final, ordem de encerramento,
+  legenda do post respeitando a chamada do seu perfil.
+
 ### Novidades da versão 2.1.0
 
 - Modo automático: um comando, sem etapas de aprovação.

@@ -633,6 +633,12 @@ const creep = (f: number) => 1 + Math.min(0.03, f * 0.0002);
 const CARD = '#16181e';
 const LINE = '#2a2e37';
 const MUTED = 'rgba(255,255,255,0.62)';
+// the accent at an alpha: the graphics follow the Estilo pick, never a fixed orange
+const accA = (a: number) => {
+  const h = ACC.replace('#', '');
+  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h.slice(0, 6), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
 
 const Check: React.FC<{p: number; size?: number; color?: string}> = ({p, size = 44, color = '#fff'}) => (
   <svg width={size} height={size} viewBox="0 0 24 24" style={{display: 'block', flexShrink: 0}}>
@@ -780,7 +786,7 @@ const MontagemG: React.FC<G> = ({f, at, p}) => {
           return (
             <div key={t} style={{height: 88, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 46, fontWeight: 600,
               opacity: p, translate: `0px ${(1 - p) * 14}px`, borderRadius: 18, padding: '0 18px', margin: '0 -18px',
-              background: miss ? `rgba(255,82,0,${0.16 * missing})` : 'transparent'}}>
+              background: miss ? accA(0.16 * missing) : 'transparent'}}>
               {t}
               {miss ? (
                 <div style={{fontSize: 40, fontWeight: 900, color: '#fff', background: ACC, borderRadius: 16, padding: '6px 20px',
@@ -819,7 +825,7 @@ const AprovacaoG: React.FC<G> = ({f, at, p}) => {
         ))}
         <div style={{position: 'absolute', right: 40, bottom: 26, height: 84, padding: '0 44px', borderRadius: 42, display: 'flex', alignItems: 'center', gap: 14,
           fontSize: 44, fontWeight: 900, scale: String(dip), border: `3px solid ${ACC}`, boxSizing: 'border-box',
-          background: `rgba(255,82,0,${press})`, color: '#fff'}}>
+          background: accA(press), color: '#fff'}}>
           {f >= c ? btn[2] : f >= a ? btn[1] : btn[0]}
           {f >= a ? <Check p={ent(f, a + 2, 8)} size={46} /> : null}
         </div>
@@ -849,7 +855,7 @@ const ChecklistG: React.FC<G> = ({f, at, p}) => {
             textDecoration: cross && d > 0.5 ? 'line-through' : 'none'}}>
             <Pop at={c} src="tick.mp3" />
             <div style={{width: 60, height: 60, borderRadius: 30, border: `3px solid ${d > 0 ? ACC : 'rgba(255,255,255,0.4)'}`, boxSizing: 'border-box',
-              background: cross ? 'transparent' : `rgba(255,82,0,${d})`, display: 'flex', alignItems: 'center', justifyContent: 'center', scale: String(1 + 0.06 * Math.sin(Math.PI * d))}}>
+              background: cross ? 'transparent' : accA(d), display: 'flex', alignItems: 'center', justifyContent: 'center', scale: String(1 + 0.06 * Math.sin(Math.PI * d))}}>
               {cross ? (
                 <svg width={34} height={34} viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke={ACC} strokeWidth={3.4}
                   strokeLinecap="round" strokeDasharray={40} strokeDashoffset={40 * (1 - d)} /></svg>
@@ -881,7 +887,7 @@ const GradeG: React.FC<G> = ({f, at, p: gp}) => {
         return (
           <div key={i} style={{position: 'absolute', left: 70 + (i % 3) * 320, top: 198 + Math.floor(i / 3) * 140, width: 300, height: 122, borderRadius: 26,
             boxSizing: 'border-box', border: `2px solid ${mid ? ACC : g > 0 ? 'rgba(255,255,255,0.7)' : LINE}`,
-            background: mid ? `rgba(255,82,0,${lit})` : CARD, opacity: p, scale: String((1.1 - 0.1 * p) * (mid ? 1 + 0.07 * Math.sin(Math.PI * lit) : 1)),
+            background: mid ? accA(lit) : CARD, opacity: p, scale: String((1.1 - 0.1 * p) * (mid ? 1 + 0.07 * Math.sin(Math.PI * lit) : 1)),
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, fontSize: 44, fontWeight: 900}}>
             {mid ? <span style={{opacity: lit}}>{label}</span> : (
               <>
@@ -1067,10 +1073,66 @@ const CommentG: React.FC<G> = ({f, at, p}) => {
   );
 };
 
+// "conta as conversas em que a última mensagem é do cliente... ficou sem resposta...
+// queria comprar" — an inbox of three chats, the client's message last on each.
+// props: {rows: [{text, at}] (≤3, the client's last message), tag, tagAfter}
+// cues: sem (the "sem resposta" tag lands on every row), comprar (the tag turns
+// into tagAfter, in the accent: what was really lost)
+const InboxG: React.FC<G> = ({f, at, p}) => {
+  const rows = ((p.rows as {text: string; at: string | number}[]) ?? [
+    {text: 'Ainda tem disponível?', at: 2}, {text: 'Quanto fica?', at: 2}, {text: 'Entrega amanhã?', at: 2}]).slice(0, 3);
+  const s = at('sem'), c = at('comprar');
+  const tag = S(p, 'tag', 'sem resposta');
+  const tagAfter = S(p, 'tagAfter', 'queria comprar');
+  const turn = ent(f, c, 10);
+  return (
+    <>
+      <Pop at={c} src="swoosh-soft.mp3" />
+      {rows.map((r, i) => {
+        const a = at(r.at);
+        const e = ent(f, a);
+        const t = ent(f, s + stag(i), 10);
+        // the unread badge breathes while the row waits for an answer (no dead frame)
+        const breathe = 0.75 + 0.25 * Math.sin((f + i * 9) * 0.12);
+        return (
+          <div key={i} style={{position: 'absolute', left: 60, top: 196 + i * 140, width: 960, height: 120, borderRadius: 30,
+            background: CARD, border: `2px solid ${turn > 0.5 ? ACC : LINE}`, boxSizing: 'border-box', display: 'flex',
+            alignItems: 'center', gap: 24, padding: '0 28px', opacity: Math.min(1, e * 1.6),
+            translate: `${(1 - e) * 40}px 0px`, scale: String(1.06 - 0.06 * e), transformOrigin: 'left center'}}>
+            <Pop at={a} />
+            <Pop at={s + stag(i)} src="tick.mp3" />
+            <div style={{width: 68, height: 68, borderRadius: 34, background: '#2b2f39', flexShrink: 0, display: 'flex',
+              alignItems: 'center', justifyContent: 'center'}}>
+              <svg width={34} height={34} viewBox="0 0 24 24"><circle cx={12} cy={8} r={4.2} fill="rgba(255,255,255,0.55)" />
+                <path d="M3.8 21c.9-4.4 4.2-6.6 8.2-6.6s7.3 2.2 8.2 6.6" fill="rgba(255,255,255,0.55)" /></svg>
+            </div>
+            <div style={{flex: 1, fontSize: 42, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
+              {r.text}
+            </div>
+            <div style={{position: 'relative', height: 60, minWidth: 60, display: 'flex', alignItems: 'center', justifyContent: 'flex-end'}}>
+              {t < 0.05 ? (
+                <div style={{width: 46, height: 46, borderRadius: 23, background: '#e9e9ec', color: '#111', fontSize: 28, fontWeight: 900,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: breathe}}>1</div>
+              ) : (
+                <div style={{height: 56, padding: '0 22px', borderRadius: 28, display: 'flex', alignItems: 'center', fontSize: 40, fontWeight: 900,
+                  whiteSpace: 'nowrap', opacity: t, translate: `${(1 - t) * 30}px 0px`,
+                  background: turn > 0.5 ? ACC : 'transparent', border: `2px solid ${turn > 0.5 ? ACC : 'rgba(255,255,255,0.5)'}`,
+                  color: turn > 0.5 ? '#fff' : MUTED, scale: String(1 + 0.05 * Math.sin(Math.PI * turn))}}>
+                  {turn > 0.5 ? tagAfter : tag}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+};
+
 // the graphic library: name → component (see the table in references/auto.md)
 const GRAPHICS: Record<string, React.FC<G>> = {
   chat: ChatG, assemble: MontagemG, approve: AprovacaoG, checklist: ChecklistG, grid: GradeG,
-  compare: CompareG, wall: WallG, counter: CounterG, nodes: NodesG, comment: CommentG,
+  compare: CompareG, wall: WallG, counter: CounterG, nodes: NodesG, comment: CommentG, inbox: InboxG,
 };
 
 // ============ LAYOUTS ("panel" / "pip") =======================================
@@ -1171,13 +1233,14 @@ const ChapterTitles: React.FC<{items: Chapter[]; layouts: LayoutItem[]}> = ({ite
       ) : null}
       <div style={{position: 'absolute', top: 190, height: size * 1.02, overflow: 'hidden'}}>
         <div style={{position: 'relative', fontFamily: BEBAS, fontSize: size, lineHeight: 1.02, letterSpacing: 1, whiteSpace: 'nowrap',
-          color: `rgba(255,255,255,${1 - 0.45 * strike})`, translate: `0px ${(1 - p) * size * 0.6 - lv * size * 1.05}px`, opacity: p, scale: String(1 + (creep(f) - 1) / 2),
-          textShadow: '0 6px 30px rgba(0,0,0,0.55)'}}>
+          color: `rgba(255,255,255,${1 - 0.15 * strike})`, translate: `0px ${(1 - p) * size * 0.6 - lv * size * 1.05}px`, opacity: p, scale: String(1 + (creep(f) - 1) / 2),
+          // a struck title stays legible on a bright wall: tight dark edge + the soft glow
+          textShadow: c.strike ? '0 0 3px rgba(0,0,0,0.85), 0 2px 10px rgba(0,0,0,0.7), 0 6px 30px rgba(0,0,0,0.55)' : '0 6px 30px rgba(0,0,0,0.55)'}}>
           {cut < 0 ? title : (
             <>{title.slice(0, cut)}<span style={{color: ACC}}>{acc}</span>{title.slice(cut + acc.length)}</>
           )}
           {c.strike ? (
-            <div style={{position: 'absolute', left: 0, top: '46%', height: Math.max(6, size * 0.06), width: `${strike * 100}%`, background: ACC}} />
+            <div style={{position: 'absolute', left: 0, top: '46%', height: Math.max(6, size * 0.06), width: `${strike * 100}%`, background: ACC, boxShadow: '0 0 0 2px rgba(0,0,0,0.45)'}} />
           ) : null}
         </div>
       </div>

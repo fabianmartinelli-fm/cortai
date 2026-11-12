@@ -45,7 +45,9 @@ about waiting for the user, this file wins; about craft, they win.
      stale swap figure, not a real shortage: run `transcribe.py` again with
      `CORTAI_IGNORE_MEMORY=1`, with the 5-minute limit set on the tool call
      that runs it (macOS ships no `timeout` command). Under 30% free, stop and
-     tell the user to close apps.
+     tell the user to close apps. The refusal exits with code 1: run
+     `transcribe.py` without a pipe (`| tail` returns tail's code, 0, and a
+     background run then reads as a success with no transcript).
    - **A name the transcript misspelt** ("Iá" for "IA", a brand, a person) is
      fixed by hand in `transcripts/cut.json` before `captions.json` is
      generated. The caption prints what the file says.
@@ -64,12 +66,16 @@ about waiting for the user, this file wins; about craft, they win.
    - `"voice_master": true` in the EDL, always, in auto. The buyer expects a
      treated voice and is not there to ask for it.
 2. EDL, render, `verify_cut.py` (steps 6–7). Flags are fixed inside the 3-loop
-   cap that step already has.
+   cap that step already has. **The last range of the video ends at its last
+   word's end + 250 ms**, never the up-to-500 ms breath Hard Rule 5 allows at a
+   beat change: there is no next beat, and `verify_cut.py` reads a trailing
+   breath as dead air (a 0.42 s breath measured 0.59 s of `DEADAIR`).
 3. Machine data for Phase 2: `cut.json`, `captions.json`, `segments.json`,
    matte and `person_box.json` only when something will sit behind the speaker.
    Word times for cues and window edges come from
    `helpers/word_times.py transcripts/cut.json` (one line per phrase, each
-   word with its start). The raw JSON stays unread (Hard Rule 13).
+   word with its start; `--ends` adds each word's end, which a window edge or
+   a range tail is placed on). The raw JSON stays unread (Hard Rule 13).
 4. **Direct it** (next section): theme lines, beat map, scene plan → `project.md`.
 5. Start the soundtrack in the background (`music_local.py`), build
    `edit-data.json`, render two or three stills to catch a broken build (a
@@ -78,8 +84,10 @@ about waiting for the user, this file wins; about craft, they win.
 7. `helpers/audio_audit.py final.mp4` (loudness, true peak, silent tail,
    dropouts; a FAIL is fixed in the mux, not reported and shipped) and
    `helpers/rhythm_check.py <edit> --video final.mp4` once more on the
-   delivered file. Then the
-   Phase 3 caption (`post.json`), `timer.py stop`, `cost_report.py`.
+   delivered file. Then, in this order: `timer.py stop` (the stopwatch
+   measures up to a `final.mp4` ready to save), the Phase 3 caption
+   (`post.json`), and `cost_report.py` last, so the caption's tokens are
+   counted. `SKILL.md` gives the same order.
 8. Deliver: the file, then at most eight lines — what the video is, the look
    that was chosen and why in one line each, what was measured, and what was
    **not** verified. The editor cannot hear: music taste and SFX level are
@@ -132,6 +140,11 @@ happens once you click) is a beat like any other and gets its layout. It carries
 - anything else ("entra no link", "me chama") → `full`, and it may run 4
   seconds at most with only the caption and the zoom. Longer than that, the
   cut is too loose: trim it in the EDL or move the start of the CTA later.
+- **no CTA sentence in the narration** → no `followCta` and no `comment`;
+  nothing on screen asks for an action he did not ask for. The last beat is
+  edited like any other (a chapter title, `strike` when it names what you no
+  longer need) and the "bare ending" check still applies. The call to action
+  then lives only in the Phase-3 caption.
 
 **One take, or a short video.** The rules above assume several takes. They
 were written before a 7-second single take was run through them and left it
@@ -259,13 +272,21 @@ opens: give it the word's real time and let the clamp place it.
 | `counter` | one spoken number counting to its value, sized to fit | `count` | `to`, `prefix`, `suffix`, `label`, `eyebrow` |
 | `wall` | a tilted wall of tiles drifting past, with a counter pill | `count` | `images[]` (optional), `label`, `count{to, prefix, suffix}` |
 | `comment` | the CTA acted out: keyword typed in a comment box, sent, the DM arrives | `type`, `send`, `dm` | `keyword`, `placeholder`, `dm` |
+| `inbox` | up to three chats waiting, an unread badge each; a tag lands on every row, then turns into the accent | `sem`, `comprar` | `rows[{text, at}]`, `tag`, `tagAfter` |
 
 Picking one: a contrast the speaker draws ("antes… agora…") → `compare`; a
 tool that does several things → `nodes`; what something is not, or who it is
 not for ("não é curso, não é pra quem…") → `checklist` with `mark: "x"`; a number he says → `counter` (only a
 number that is in the narration, formatted pt-BR by the component); volume or
 repetition ("toda semana", "dezenas de pedidos") → `wall`; "comenta X que eu te
-mando" → `comment`, in the CTA and nowhere else.
+mando" → `comment`, in the CTA and nowhere else; messages left unanswered,
+leads waiting, "ninguém respondeu" → `inbox` (row text ≤ 18 characters, or it
+is cut with an ellipsis at 960px).
+
+**A component written for one edit** (the "else write a component" step above)
+stays in that edit's `CustomGraphics.tsx`. Note it in `project.md` under
+"Library candidate" with its `cues` and `props`, so it can be promoted to the
+template; the next edit does not have it otherwise.
 
 **Sound has a shape, not a level.** A sound on every step at one volume and a
 music bed that never moves is the audio version of a slide. Three decisions,
@@ -276,6 +297,10 @@ made per video:
   mux dips the music around each one, so the ear is told where the peak is:
   `DUCK=$(uv run python helpers/duck_mix.py <edit> --db 8)` and the recipes in
   `shortform.md` take `${DUCK}`. More than three and none of them is a peak.
+  Two names, two things: `hits` (plural, a data key) are these picked peaks
+  where the music dips; `hit` (singular) is the loudest of the three step-sound
+  tiers below. A `hit`-tier sound does not make its moment a peak, and a peak
+  needs no `hit`-tier sound.
 - **Step sounds are tiered against the voice**, not set by hand: `tick` (a row,
   a count) 21 dB under the voice's peak, `step` (a bubble, a card) 18 dB,
   `hit` (a counter landing, the comment sent, the follow button) 13 dB. The
@@ -402,7 +427,10 @@ a convergence loop, so it has a ceiling agreed in advance and it stops there.
   every chapter title and frame 0, read at 360px wide. `contact_sheet.py` reads
   a video, not PNG stills, so render a small preview once per round and sheet
   that: `npx remotion render Reels out/preview.mp4 --scale=0.34 --crf=30`, then
-  `contact_sheet.py out/preview.mp4 --times …`. It is a few times faster than
+  `contact_sheet.py out/preview.mp4 --tile-width 360 --times …`. The tile width
+  is the test: 360px is the size a phone shows a Reel in the feed, so text
+  that does not read in the tile does not read there. Without the flag the
+  sheet picks its own tile size, and a legibility verdict depends on it. It is a few times faster than
   the full render and shows motion bugs a still cannot.
   **Describe every frame of the sheet in one sentence before judging any of
   them** (what is on screen, what the eye goes to first, whether it would pass

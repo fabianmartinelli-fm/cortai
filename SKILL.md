@@ -124,7 +124,7 @@ Phase 1:
 - **`transcribe.py <video> --edit-dir <edit> [--language pt] [--model large-v3-turbo]`** — word-level, cached, local (WhisperX + forced alignment). No cap, no chunking. Pass `--language` when you know it — auto-detect costs a pass and can pick wrong on a short clip.
 - **`transcribe_batch.py <videos_dir>`** — every source in a directory, one at a time (local inference already uses every core). Per-file cached, and a failure on one source doesn't lose the ones already done.
 - **`pack_transcripts.py --edit-dir <dir>`** — transcripts → `takes_packed.md` (phrase-level, breaks on ≥0.5s silence). **The** reading view: 1/10 the tokens of raw JSON.
-- **`word_times.py <transcript.json> [--from s --to s]`** — word starts, one line per phrase. The way to read a cue or a window edge off a transcript without opening the raw JSON (Rule 13).
+- **`word_times.py <transcript.json> [--from s --to s] [--ends]`** — word starts (and ends with `--ends`), one line per phrase. The way to read a cue or a window edge off a transcript without opening the raw JSON (Rule 13).
 - **`rhythm_check.py <edit> [--video final.mp4]`** — the direction rules as numbers: longest stretch with nothing changing, share of the runtime in layout windows, bare ending, picked peaks, and with `--video` any frozen picture. Exit 1 on a FAIL.
 - **`audio_audit.py <final.mp4>`** — loudness, true peak, silence at the head and tail, dropouts, each with a verdict; exit 1 on a FAIL. The editor's ears.
 - **`audio_offset.py <file> <reference>`** — offset of one file's audio against another's at the head, middle and tail, with a CONSTANT / DRIFT verdict. Decides whether Remotion's own audio can be delivered.
@@ -627,8 +627,9 @@ Both tracks: scaffold with one `cp -R` of the template, describe the video in `p
 
 ## Custo da edição (every edit, when final.mp4 is delivered)
 
-Right after `timer.py <edit> stop`, run `uv run python helpers/cost_report.py
-<edit>`. It sums the real token usage of this edit's window from the Claude
+After `timer.py <edit> stop` and the Phase-3 caption, as the edit's last step,
+run `uv run python helpers/cost_report.py <edit>` (last, so the caption's
+tokens are counted). It sums the real token usage of this edit's window from the Claude
 Code transcripts (subagents included, deduped per API response, priced from
 `helpers/pricing.json`) plus `<edit>/costs_extra.json` (paid image or video
 generation, credits), and writes `<edit>/cost.json` — the preview header shows
