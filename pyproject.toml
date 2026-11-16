@@ -39,6 +39,18 @@ matting = ["torch", "torchvision"]
 # Chromium driven like a person would. Opt-in: `uv sync --extra screen` (add the
 # extras you already use, uv sync is exact) then `uv run playwright install chromium`.
 screen = ["playwright"]
+# Eye-contact correction (eye_contact.py): MediaPipe Face Landmarker (Apache-2.0,
+# code and the face_landmarker.task model) for iris landmarks + blink blendshapes.
+# Opt-in: `uv sync --extra eyes` (add the extras you already use, uv sync is exact).
+# The ~4MB model is downloaded once to ~/.cache/cortai/models/ on first run.
+eyes = ["mediapipe"]
+
+[tool.uv]
+# mediapipe requires opencv-contrib-python, which installs a SECOND `cv2` over the
+# pinned opencv-python-headless (4.10, see above) — whichever lands last wins, and
+# 5.x breaks face_track.py's Haar detection. mediapipe's Tasks API runs on the
+# headless build, so its OpenCV requirement is dropped and the pin stays the only cv2.
+exclude-dependencies = ["opencv-contrib-python"]
 
 # The one-command installer: `uvx --from git+<repo> cortai-install`.
 # Stdlib-only, so it runs before any dependency exists — see cortai_install.py.

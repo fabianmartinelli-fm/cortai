@@ -482,6 +482,43 @@ glass word at its landing frame and full-res crop (it must read as glass —
 the room bending inside the letters — not as beige plastic), plus the window
 as mp4 at 360px wide.
 
+### 6.2 Motion loops (`src/loops`, catalogue in `shortform.md` → "Motion loops")
+
+A loop is motion with no information. It earns its place only when it carries
+the REGISTER of a beat the picture cannot: a quiet gap that would otherwise sit
+on a dead talking head, a hook that needs energy behind the words, one word that
+deserves a physical beat. Never as wallpaper for a stretch where he is saying
+something that needs his face.
+
+- **Where.** Behind the speaker (`scenes[].bg` loop, L0) · behind the hook (L5's
+  backdrop, first ~4 s) · a full-frame cutaway in a quiet gap (front, L3, ≤ 2 s,
+  on a pause or a list beat, never mid-sentence of a key line) · a shape accent
+  (front, small region, ≤ 1.5 s, timed so its pop/burst lands on the word).
+- **How many.** At most ONE loop on screen at a time, and it counts as the
+  stage item of that moment (the one-item rule above holds). ≤ 3 loop windows
+  per 60 s; never two cutaways in a row; the same id at most twice per video.
+  One family per video for backgrounds (a video with a `gridTunnel` hook does
+  its cutaway in depth or minimal, not in confetti).
+- **Under text.** Captions and the hook stay legible on the busiest frame:
+  `dim` 0.25–0.4 behind captions or a headline, or a `minimal` loop. Dense
+  families (lines `moire`, dots, shapes `kaleidoscope`/`truchetFlow`) never sit
+  under the caption band without a dim. A shape accent never overlaps the
+  caption band or the face box (same 0 % rule as any front item).
+- **Behind the speaker.** A scene-bg loop mounts the person matte for its whole
+  window, so it spends the same matte windows as any behind item: keep it on
+  a beat (a section, ≤ 6 s), not the whole video, and check the hair edge.
+  A loop behind him does NOT count toward the ≤ 2 matte-effects budget
+  (`effects[]`), but it may not overlap a matte effect's window.
+- **Motion taste.** Loops already keep the rules of §5 (no ease-in on an
+  entrance, overshoot then settle, holds). Do not speed one past `speed: 1.5`
+  (strobing); for a fast loop on a cutaway use `blur: 4–8`.
+- **Colour.** The accent only, in one tone. Change the tone for contrast
+  (`dark` on a bright room, `light` for a clean editorial video, `accent` for a
+  single punch frame); never feed it a second brand colour.
+
+Review: a still at the entry, mid and exit of each window at 360 px wide, and
+`loop_check.py` for any loop whose code was changed.
+
 ---
 
 ## 7. Sound design

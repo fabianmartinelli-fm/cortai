@@ -12,6 +12,7 @@ trabalho abaixo, e cada projeto mantém a própria licença.
 | [Remotion](https://www.remotion.dev) | Render da Fase 2 (legendas, gráficos, tela dividida) | [Remotion License](https://www.remotion.dev/license) — grátis para pessoas físicas, organizações sem fins lucrativos e empresas com até 3 funcionários. Empresas maiores precisam de uma Company License. |
 | [FFmpeg](https://ffmpeg.org) | Corte, cor, mixagem | LGPL/GPL (usado como programa externo) |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Baixar vídeo a partir de link | Unlicense |
+| [MediaPipe](https://github.com/google-ai-edge/mediapipe) — Face Landmarker | Correção de olhar para a câmera (`eye_contact.py`, extra `eyes`). O modelo `face_landmarker.task` é baixado à parte, em `~/.cache/cortai/models/`. | Apache-2.0 (código e modelo) |
 
 ## Sobre ser gratuito
 

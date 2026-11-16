@@ -296,6 +296,15 @@ use each resource is in `references/shortform.md` → "Stage". Any render with a
 | `sceneText` | `{text, accent?, at?}` — the user's on-screen line as a card rising from behind the head |
 | `heroWord` | `{text, style?: 'impact'\|'serif'\|'outline', accent?: bool, tilt?: bool}` — mounted by `captions.hero`, rarely by hand |
 
+**`kind: "loop"`** (`src/loops`): `component` is a loop id, `props` a
+`LoopSpec` (`tone`, `palette`, `speed`, `offset`, `blur`, `opacity`, `dim`,
+`backdrop`). The same spec drives `scenes[].bg` (`{"kind": "loop", "loop": id, …}`)
+and `hook.loop` (`{"loop": id, …, "region"?}`). Catalogue and examples:
+`references/shortform.md` → "Motion loops". The `LoopBench` composition renders
+loops alone (`--props='{"family":"depth"}'` or `'{"ids":["gridTunnel"]}'`); a new
+loop = one pure `draw(c, w, h, t, P)` in `backgrounds.ts` or `shapes.ts` + one
+registry line, then `helpers/loop_check.py`.
+
 Build or tune a component in isolation with the `StagePlayground`
 composition (`--props='{"items":[…]}'`, see `src/stage/Playground.tsx`).
 A new component = one file in its kit folder + one line in that kit's

@@ -41,6 +41,8 @@ import {SimpleCaptions, SIMPLE_VARIANTS} from './SimpleCaptions';
 import {SelectionCaptions} from './SelectionCaptions';
 import {HEROES, heroHides} from './heroWords';
 import type {Hero} from './heroWords';
+import {HookLoop} from './loops';
+import type {LoopSpec} from './loops';
 
 const {fontFamily} = loadFont('normal', {weights: ['400', '600', '900']});
 // "caixa" headline: Instagram's own text-background look is a plain grotesk, not Poppins
@@ -89,6 +91,9 @@ export type EditData = {
     strokePx?: number;     // outline: black stroke width (default 12)
     paddingTop?: number;   // distance from top (per-style default)
     lineHeight?: number;
+    // motion loop behind the headline (src/loops): full frame or `region`,
+    // on from frame 0, fades with the hook; dim defaults to 0.3
+    loop?: LoopSpec & {region?: {x: number; y: number; w: number; h: number}};
   };
   captions: {
     enabled: boolean;
@@ -773,6 +778,7 @@ const HookIntro: React.FC = () => {
   const dur = Math.round(D.hook.endSec * fps);
   return (
     <Sequence from={0} durationInFrames={dur} layout="none">
+      {D.hook.loop ? <HookLoop spec={D.hook.loop} totalFrames={dur} /> : null}
       <HookInner totalFrames={dur} />
     </Sequence>
   );

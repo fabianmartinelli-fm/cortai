@@ -609,6 +609,7 @@ When each resource earns its place:
 | `ui` | refers to an interface the viewer will touch | "está no comentário fixado" → `pinnedComment`; "cole no chat" → `chatInput` |
 | scene `look` | the video changes register for a stretch | history → `documentary` |
 | scene `bg` | the user ticked "Trocar cenário", or a beat moves to another "place" | tech topic → `preset: studio`; space topic → `preset: space` |
+| `loop` | a quiet gap needs a cutaway, a hook needs a backdrop, or a beat wants a shape accent | see "Motion loops" below |
 
 Never more than ONE stage item on screen at a time, plus the captions. Leave at
 least one plain talking-head beat between two heavy items (breathing room is
@@ -660,7 +661,8 @@ Only when the user ticks it. Then pick the set from the video's theme (or the
 
 1. **Free, procedural** (`bg.kind: "preset"`): `studio` (dark set, accent light
    strips, glossy grid floor), `grid` (void + perspective grid), `gradient`,
-   `space`. Tinted by the accent. Use these first.
+   `space`. Tinted by the accent. Use these first. Or a moving set:
+   `bg.kind: "loop"` with any background loop id (see "Motion loops").
 2. **Generated plate** (`bg.kind: "image"`, file in `public/`): when the theme
    needs a specific place. Use the image tool available in the session
    (Higgsfield MCP / nano-banana), feed a frame of `cut.mp4` so the perspective
@@ -689,6 +691,72 @@ npx remotion still StagePlayground out.png --frame=60 --gl=angle \
 
 **Any render with a `3d` item needs `--gl=angle`** (stills and the final
 render), or the canvas comes out empty.
+
+### Motion loops (`src/loops`, kind `loop`)
+
+76 seamless 12 s canvas loops, recoloured from the edit's accent (the same
+`captions.accent ?? hook.accent` the stage reads). Each is a pure function of
+time whose every motion divides 12 s, so a loop on screen longer than 12 s
+repeats without a seam. Free: no generation, no credits.
+
+**Backgrounds** (full bleed; behind the speaker, behind the hook, or a cutaway):
+
+| Family | Use it for | ids |
+|---|---|---|
+| depth | speed, entering a world, "o futuro", tech | `perspectiveFloor` `gridTunnel` `waveRidges` `dotTunnel` `infiniteZoom` `warpStars` `isometricCubes` `gyroRings` |
+| lines | flow, data, signal, calm texture | `speedLines` `sineStack` `lineBurst` `flowLines` `stripeTwist` `moire` `scanBars` `contours` |
+| dots | print/halftone, growth, scanning, code | `halftoneWave` `halftoneBloom` `dotRipple` `phyllotaxis` `polkaDrift` `dotSweep` `pixelRain` `orbitDots` |
+| shapes | playful, design, "ideias", celebration | `bauhausGrid` `truchetFlow` `circlePop` `floatingShapes` `kaleidoscope` `shapeTunnel` `confettiFall` `pinwheels` |
+| minimal | under text: a headline, a number, a quote | `breathingCircle` `splitPanels` `arcRotation` `slidingStripes` `nestedSquares` `softOrbs` `singleWave` `quarterTurns` |
+
+**Shape animations** (one subject on a transparent canvas; an accent on a beat):
+
+| Family | Use it for | ids |
+|---|---|---|
+| morph | change, transformation, "antes → depois" | `circleToSquare` `shapeCycle` `blobMorph` `splitMerge` `paperFold` `starMorph` `cornerTwist` `flipTiles` |
+| bounce | a light, physical beat; "pronto", "simples" | `bounceDrop` `squashStretch` `elasticPop` `newtonsCradle` `jellyWobble` `spinSnap` `slideThrough` `heartbeat` |
+| burst | a reveal, a win, an impact word | `confettiBurst` `shapeExplosion` `firework` `bubblePop` `shockwave` `radialFan` `particleOrbit` `spiralOut` |
+| rhythm | a sequence, steps, waiting, music | `dominoFall` `waveDots` `gridCascade` `equalizer` `shapeParade` `stackUp` `stairHop` `loaderDots` |
+| draw | a path, a process, "infinito" | `squiggleDraw` `spirograph` `pathFollow` `infinityDraw` |
+
+Hand-drawn circle / arrow / underline marks are `doodleBoil` (`effects[]`), and a
+check mark is the checklist graphics: they are not duplicated here.
+
+`LoopSpec` (every entry point takes it): `tone` `dark` (default: near-black,
+accent motif) · `accent` (accent field, ink motif) · `light` (paper, ink motif,
+accent second); `palette` {bg, fg, fg2, mid…} to override colours; `speed` (1;
+0.5 still loops, at 24 s); `offset` (s); `blur` (motion-blur sub-frames, 1 =
+off, 4–8 for fast loops, render cost × n); `opacity`; `dim` (0–1 veil of the
+tone's bg, for text on top); `backdrop` (shape loops: paint the tone's bg).
+When a loop loses contrast in one tone, change the tone, never add a colour.
+
+```jsonc
+// 1. behind the speaker (needs the matte, like any scene bg)
+"scenes": [{"start": 7.3, "end": 12.4, "bg": {"kind": "loop", "loop": "gridTunnel", "dim": 0.15}}]
+// 2. behind the hook headline, from frame 0 (dim 0.3 by default). Full frame = a
+//    title card that hides him; for the loop BEHIND him during the hook, use a scene bg 0 → endSec
+"hook": {"enabled": true, "text": "…", "endSec": 4, "loop": {"loop": "halftoneWave", "tone": "dark"}}
+// 3. cutaway in a quiet gap (front, full frame) + 4. a shape accent on a beat
+"stage": [
+  {"kind": "loop", "component": "warpStars", "start": 24.5, "end": 26.2, "depth": "front",
+   "region": {"x": 0, "y": 0, "w": 1080, "h": 1920}, "props": {"dim": 0.25, "blur": 4}},
+  {"kind": "loop", "component": "confettiBurst", "start": 40.3, "end": 42.0, "depth": "front",
+   "region": {"x": 640, "y": 180, "w": 380, "h": 380}}
+]
+```
+
+A stage loop enters with a 10-frame expo-out (scale 0.82 → 1 for shapes, fade
+for full frame) and leaves with an 8-frame fade. Its clock starts at the item's
+first frame, so a burst or a pop lands on the item's `start`: set `start` on the
+word, or use `offset` to pick the phase. Direction rules (when, how many, matte
+budget): `director.md` → 6.2.
+
+Check a loop alone and its seam:
+
+```bash
+npx remotion still src/index.ts LoopBench sheet.png --frame=130 --props='{"family":"depth","cols":2}'
+uv run python helpers/loop_check.py --remotion remotion --loop gridTunnel   # renders, then seam + jumps
+```
 
 ## Behind-the-subject (element between person and background)
 
@@ -1457,7 +1525,7 @@ skill prompt is resent every turn.
 
 ## Helpers de Fase 2
 
-- **`make_vignette.py`** (fixed vignette overlay PNG at the edit's size) · **`captions_for_remotion.py`** (karaoke JSON) · **`face_track.py`** (eye-track JSON) · **`person_matte.py`** (RVM alpha matte; `uv sync --extra matting`) · **`pexels_search.py`** · **`wikimedia_images.py`** (no key, brands/people first choice) · **`google_images.py`** (fallback, mind rights) · **`captions_srt.py`** (longform .srt) · **`chapters.py`** (YouTube chapters) · **`music_local.py`** (free local AI soundtrack with ACE-Step 1.5: `--check`, `--setup`, or `"<vibe>" -o trilha.mp3 --duration N`. Pass a MUSICAL vibe (genre + instruments + tempo + mood); it is auto-framed as an instrumental under a voice).
+- **`loop_check.py`** (motion-loop seam + single-frame-jump check; `--remotion <dir> --loop <id>` renders it first; exit 1 on FAIL) · **`make_vignette.py`** (fixed vignette overlay PNG at the edit's size) · **`captions_for_remotion.py`** (karaoke JSON) · **`face_track.py`** (eye-track JSON) · **`person_matte.py`** (RVM alpha matte; `uv sync --extra matting`) · **`pexels_search.py`** · **`wikimedia_images.py`** (no key, brands/people first choice) · **`google_images.py`** (fallback, mind rights) · **`captions_srt.py`** (longform .srt) · **`chapters.py`** (YouTube chapters) · **`music_local.py`** (free local AI soundtrack with ACE-Step 1.5: `--check`, `--setup`, or `"<vibe>" -o trilha.mp3 --duration N`. Pass a MUSICAL vibe (genre + instruments + tempo + mood); it is auto-framed as an instrumental under a voice).
 
 ---
 

@@ -16,10 +16,12 @@
  * is only mounted where something sits behind the person, so a plain stretch
  * of the video costs nothing extra.
  *
- * Items are components from three registries, picked by `kind` + `component`:
+ * Items are components from four registries, picked by `kind` + `component`:
  *   "3d"   → src/stage/three   (React Three Fiber via @remotion/three)
  *   "info" → src/stage/info    (SVG/HTML infographics)
  *   "ui"   → src/stage/ui      (interface mockups: cards, comment, gauge…)
+ *   "loop" → src/loops         (seamless motion loops; component = loop id,
+ *                               props = LoopSpec without `loop`)
  * Every component gets the same props (StageComponentProps) and runs on its
  * item's LOCAL clock (frame 0 = item start). Anything tied to a spoken word
  * carries an absolute `at` (seconds on the cut timeline); `cueFrame(at)` turns
@@ -34,6 +36,8 @@ import {THREE_COMPONENTS} from './stage/three';
 import {INFO_COMPONENTS} from './stage/info';
 import {UI_COMPONENTS} from './stage/ui';
 import {HEROES} from './heroWords';
+import {LOOP_COMPONENTS, LoopCanvas} from './loops';
+import type {LoopSpec} from './loops';
 
 // OffthreadVideo draws the cut one composition frame late (see CustomGraphics
 // VIDEO_LAG). Stage timings follow the picture, so they carry the same lag.
@@ -42,7 +46,7 @@ const LAG = 1;
 export type Region = {x: number; y: number; w: number; h: number};
 
 export type StageItem = {
-  kind: '3d' | 'info' | 'ui';
+  kind: '3d' | 'info' | 'ui' | 'loop';
   component: string;
   start: number;
   end: number;
@@ -95,7 +99,8 @@ export type Scene = {
   // what replaces the room; omit to keep the original background
   // "preset" = a free procedural set drawn here (no image generation needed):
   //   studio · grid · gradient · space   (tinted by the accent)
-  bg?: {kind: 'image' | 'video' | 'color' | 'preset'; src?: string; color?: string; preset?: BackdropPreset};
+  // "loop" = a seamless motion loop from src/loops (`loop` id + LoopSpec fields)
+  bg?: {kind: 'image' | 'video' | 'color' | 'preset' | 'loop'; src?: string; color?: string; preset?: BackdropPreset} & Partial<LoopSpec>;
   // move the BACKGROUND only (the person stays put): scale/x/y at scene start → end.
   // x/y are px offsets; "rise" = y from 0 to a positive value (the world sinks).
   bgCamera?: {from?: {scale?: number; x?: number; y?: number}; to?: {scale?: number; x?: number; y?: number}};
@@ -137,6 +142,7 @@ const REGISTRY: Record<StageItem['kind'], Record<string, React.FC<StageComponent
   '3d': THREE_COMPONENTS,
   info: INFO_COMPONENTS,
   ui: UI_COMPONENTS,
+  loop: LOOP_COMPONENTS,
 };
 
 const clampOpt = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
@@ -285,6 +291,8 @@ const SceneBg: React.FC<{scene: Scene; total: number}> = ({scene, total}) => {
   const body =
     bg.kind === 'preset' ? (
       <PresetBackdrop preset={bg.preset ?? 'studio'} />
+    ) : bg.kind === 'loop' ? (
+      <LoopCanvas spec={{...bg, loop: bg.loop ?? 'perspectiveFloor'}} width={width} height={height} accent={ACCENT} />
     ) : bg.kind === 'color' ? (
       <AbsoluteFill style={{background: bg.color ?? '#0b0d12'}} />
     ) : bg.kind === 'video' ? (

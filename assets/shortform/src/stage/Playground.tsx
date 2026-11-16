@@ -17,8 +17,9 @@ import editData from '../../public/edit-data.json';
 import {THREE_COMPONENTS} from './three';
 import {INFO_COMPONENTS} from './info';
 import {UI_COMPONENTS} from './ui';
+import {LOOP_COMPONENTS} from '../loops';
 
-const REG: Record<string, Record<string, React.FC<StageComponentProps>>> = {'3d': THREE_COMPONENTS, info: INFO_COMPONENTS, ui: UI_COMPONENTS};
+const REG: Record<string, Record<string, React.FC<StageComponentProps>>> = {'3d': THREE_COMPONENTS, info: INFO_COMPONENTS, ui: UI_COMPONENTS, loop: LOOP_COMPONENTS};
 
 const MATTE: string | undefined = (editData as {matte?: {src: string}}).matte?.src;
 

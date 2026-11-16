@@ -65,6 +65,30 @@ about waiting for the user, this file wins; about craft, they win.
      "balanced" for the ranges is the confirmation.
    - `"voice_master": true` in the EDL, always, in auto. The buyer expects a
      treated voice and is not there to ask for it.
+   - **Eye contact, after the light and before the EDL.** On the file the EDL
+     will cut (`stable/<name>.mp4` when `stabilize_light` applied, else the
+     source), run `eye_contact.py <file> --edit-dir <edit>` with no flag. It
+     needs the `eyes` extra; if `import mediapipe` fails, skip the step and
+     say so in the delivery lines rather than installing mid-run. Apply only
+     when the verdict is `drifting` (median slow offset ≥ 0.03 eye widths,
+     ~5°) AND `usable` is at least 60%: a speaker who already talks to the
+     lens, or a take where the face is mostly turned or lost, is left alone.
+     Strength: 0.8 by default (a trace of the real offset stays, which reads as
+     human); 0.6 when the debug sheet shows glasses, heavy motion blur or eyes
+     under ~80 px wide; never above 0.9 — a fully centred gaze is the uncanny
+     stare. When the footage or the transcript shows a moment the speaker
+     clearly looks INTO the lens (an opening line before reading, a sign-off),
+     pass it as `--lens-at <seconds>`: it replaces the anatomical guess of
+     where "on the lens" is, the biggest single gain in accuracy. Then
+     `--apply`. `APPLY VERDICT: PASS` ⇒ the EDL `sources` point at
+     `stable/<name>.mp4`; `FAIL` (blink count or timing moved, flicker, frames
+     changed, offset barely reduced) ⇒ keep the uncorrected file and report
+     why. Look at `verify/eye_contact_sheet.jpg` once before using the file: a
+     drop-shaped iris, a smeared lash line or a fixed stare is a FAIL whatever
+     the numbers say. The "vertical part capped" line says how much of a
+     downward (reading) gaze could not be moved because the lower lid already
+     cuts the iris: state it in the delivery, do not promise eye contact the
+     warp could not give.
 2. EDL, render, `verify_cut.py` (steps 6–7). Flags are fixed inside the 3-loop
    cap that step already has. **The last range of the video ends at its last
    word's end + 250 ms**, never the up-to-500 ms breath Hard Rule 5 allows at a

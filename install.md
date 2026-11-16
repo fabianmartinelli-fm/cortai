@@ -88,6 +88,17 @@ is why helpers run as `uv run python helpers/…` — a bare `python` won't see 
 because torch publishes no cp314 wheels. Without the cap, `uv` picks 3.14 and
 every torch-backed feature (transcription, matting) fails to install.
 
+**Optional extras** are opt-in and `uv sync` is exact, so name every extra the
+user already has in one command: `uv sync --directory <CORTAI> --extra matting
+--extra screen --extra eyes`. The `eyes` extra (eye-contact correction,
+`eye_contact.py`) installs MediaPipe (Apache-2.0); its Face Landmarker model
+(`face_landmarker.task`, ~4 MB, Apache-2.0) downloads once on first run to
+`~/.cache/cortai/models/` — outside the skill, so a reinstall does not fetch it
+again. `pyproject.toml` excludes MediaPipe's `opencv-contrib-python` on purpose:
+it would overwrite the pinned headless OpenCV that `face_track.py` needs.
+Check: `uv run python -c "import mediapipe, cv2; print(mediapipe.__version__, cv2.__version__)"`
+must print a 4.10 OpenCV.
+
 If `uv` is missing: `brew install uv` (macOS), `winget install astral-sh.uv`
 (Windows), or the installer at https://docs.astral.sh/uv/. On Windows a
 `winget install` only reaches `$PATH` in a **new** PowerShell window.
