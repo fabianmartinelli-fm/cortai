@@ -380,7 +380,9 @@ def extract_segment(
     elif preview:
         preset, crf = "medium", "22"
     else:
-        preset, crf = "fast", "20"
+        # CORTAI_PRESET / CORTAI_CRF: fonte 2K ou mais com --keep-resolution pede menos
+        # compressão do que o padrão de Reel 1080p (o corte ainda passa pelo Remotion e pelo mux).
+        preset, crf = os.environ.get("CORTAI_PRESET", "fast"), os.environ.get("CORTAI_CRF", "20")
 
     cmd = [
         "ffmpeg", "-y",
@@ -1123,7 +1125,8 @@ def build_final_composite(
         "-filter_complex", filter_complex,
         "-map", out_label,
         "-map", "0:a",
-        "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+        "-c:v", "libx264", "-preset", os.environ.get("CORTAI_PRESET", "fast"),
+        "-crf", os.environ.get("CORTAI_CRF", "18"),
         "-pix_fmt", "yuv420p",
         # keep the Rec.709 tags the segments carry — this pass re-encodes video
         "-colorspace", "bt709", "-color_primaries", "bt709",
