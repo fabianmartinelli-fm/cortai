@@ -45,12 +45,12 @@
   --text-3: #858585;      /*  5.0:1 on --surface: placeholders, meta */
 
   /* ---- brand accent: "corte" ---- */
-  --accent: #ff3b5c;
-  --accent-hover: #ff5a76;
-  --accent-press: #e8304f;
-  --accent-ink: #1a0509;  /* text ON the accent (5.8:1); white fails at 3.4:1 */
-  --accent-soft: rgba(255, 59, 92, 0.1);
-  --accent-line: rgba(255, 59, 92, 0.55);
+  --accent: #f4b92e;
+  --accent-hover: #ffd266;
+  --accent-press: #dba41f;
+  --accent-ink: #17120a;  /* text ON the accent (10.5:1); white fails at 1.8:1 */
+  --accent-soft: rgba(244, 185, 46, 0.1);
+  --accent-line: rgba(244, 185, 46, 0.55);
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
 
   /* ---- user's caption accent ----
@@ -61,10 +61,10 @@
   --hl-accent: #ff5200;
 
   /* ---- track identities (timeline). Spread around the hue wheel and kept
-     clear of --accent (349°). Audio is fixed by the waveform canvas in app.js
+     clear of --accent (42°). Audio is fixed by the waveform canvas in app.js
      (rgba(168,194,43)) — change both or neither. ---- */
-  --trk-notes: #f2b544;      /* marcações IN/OUT   (40°)  */
-  --trk-notes-rgb: 242, 181, 68;
+  --trk-notes: #ff6b84;      /* marcações IN/OUT   (349°) */
+  --trk-notes-rgb: 255, 107, 132;
   --trk-audio: #a8c22b;      /* áudio, A1, A2      (72°)  */
   --trk-audio-rgb: 168, 194, 43;
   --trk-music: #4cc38a;      /* trilha             (151°) */
@@ -149,7 +149,7 @@ body {
   user-select: none;
 }
 
-::selection { background: rgba(255, 59, 92, 0.35); }
+::selection { background: rgba(244, 185, 46, 0.35); }
 input::placeholder, textarea::placeholder { color: var(--text-3); opacity: 1; }
 
 /* Class name kept (app.js + markup use it): it is a SOLID card now. No blur —

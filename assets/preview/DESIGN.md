@@ -16,15 +16,18 @@ O app fala como um editor parceiro: "Manda os takes no chat que a gente corta."
 
 ### Marca (símbolo)
 
-Um triângulo de play atravessado por um corte diagonal; a ponta cortada pula
-1,6 unidade para cima, do jeito que um jump cut desloca o quadro. É a ação do
-produto (cortar o vídeo) dentro do símbolo universal de vídeo.
+Um quadro vertical (o Reel) atravessado por um corte diagonal, sobre a placa
+amarela. É a ação do produto (cortar o vídeo) dentro do formato que ele entrega.
+É a mesma marca da página de vendas (`components/cortai/logo.tsx` do site): painel
+e página têm que mostrar o mesmo símbolo, senão quem comprou não reconhece o produto.
 
-- Construção em grade 24×24: peça esquerda `M5 3.5 11.5 7.18 9.5 17.95 5 20.5Z`,
-  ponta `M14.81 7.23 20.4 10.4 13.5 14.31Z`, traço 1.4 com `linejoin: round`.
-  As duas linhas de corte são paralelas (inclinação −0,186), vão de 3,15 unidades.
-- Fontes: inline em `index.html` (header e estado vazio, `currentColor`) e
-  `cortai-mark.svg` (favicon, sobre placa grafite). Mudou um, mude o outro.
+- Construção em grade 256×256: placa `rect 256×256 rx 50`; quadro
+  `rect x73 y35 110×187 rx 19`; corte `M60 74 196 164`, traço 14, recortado
+  pelo quadro (o corte nunca sai dele).
+- Cores: placa e corte em `--accent`, quadro em `--accent-ink`.
+- Fontes: inline em `index.html` (header e estado vazio; placa em `currentColor`,
+  quadro em `var(--accent-ink)`) e `cortai-mark.svg` (favicon, cores fixas).
+  Mudou um, mude o outro.
 - Wordmark: Bricolage Grotesque 800, −0,035em, o `í` na cor de destaque.
 - Não: contorno, gradiente, sombra, girar, colocar a marca sobre o vídeo,
   trocar a cor da marca pelo destaque da legenda do usuário.
@@ -52,14 +55,14 @@ O painel antigo (navy + gradiente azul→roxo + vidro) fazia exatamente isso.
 
 ### Destaque: "corte"
 
-`--accent #ff3b5c` (vermelho-cereja, 349°). Um só. Três trabalhos, e mais nenhum:
+`--accent #f4b92e` (amarelo de letreiro, 42°), o mesmo da página de vendas. Um só. Três trabalhos, e mais nenhum:
 
 1. **Ação primária** (`.btn.primary`): Processar vídeos, Salvar e refazer, Copiar legenda.
 2. **Agulha / playhead** e alças de corte do clipe.
 3. **Seleção**: aro do card de opção escolhido, checkbox marcado, aba ativa.
 
-Texto **sobre** o destaque é sempre `--accent-ink #1a0509` (5,6:1). Branco sobre
-o destaque dá 3,4:1 e reprova. `--accent-soft` só para estado de arrastar arquivo.
+Texto **sobre** o destaque é sempre `--accent-ink #17120a` (10,5:1). Branco sobre
+o destaque dá 1,8:1 e reprova. `--accent-soft` só para estado de arrastar arquivo.
 Status (rodando, pausado, pronto) **não** usa o destaque: usa `--text`, `--warn`, `--ok`.
 
 `--hl-accent` é outra coisa: a cor que o usuário escolhe para headline/legenda,
@@ -72,7 +75,7 @@ Cada uma tem `--trk-*` (hex) e `--trk-*-rgb` (para tintas com alpha).
 
 | Trilha | Token | Matiz |
 |---|---|---|
-| Marcações IN/OUT (botão, lane, chips, editor de nota) | `--trk-notes` #f2b544 | 40° |
+| Marcações IN/OUT (botão, lane, chips, editor de nota) | `--trk-notes` #ff6b84 | 349° |
 | Áudio, A1, A2 | `--trk-audio` #a8c22b | 72° (fixo: a waveform é desenhada em canvas no app.js) |
 | Trilha sonora | `--trk-music` #4cc38a | 151° |
 | Legendas | `--trk-captions` #26c1c1 | 180° |

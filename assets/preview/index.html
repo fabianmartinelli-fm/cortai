@@ -20,10 +20,10 @@
 <body>
 
 <header class="glass">
-  <!-- Cortaí lockup: jump-cut mark (inline so it takes currentColor) + wordmark.
+  <!-- Cortaí lockup: frame-and-cut mark (inline: tile in currentColor, frame in --accent-ink) + wordmark.
        Mark geometry lives in cortai-mark.svg too; keep both in sync. -->
   <div class="logo-chip" title="Cortaí, por FM Solutions">
-    <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M5 3.5 11.5 7.18 9.5 17.95 5 20.5Z"/><path d="M14.81 7.23 20.4 10.4 13.5 14.31Z"/></svg>
+    <svg class="brand-mark" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="50" fill="currentColor"/><rect x="73" y="35" width="110" height="187" rx="19" fill="var(--accent-ink)"/><clipPath id="cortaiMark1"><rect x="73" y="35" width="110" height="187" rx="19"/></clipPath><path d="M60 74 196 164" stroke="currentColor" stroke-width="14" clip-path="url(#cortaiMark1)"/></svg>
     <span class="product-tag" aria-label="Cortaí">corta<span class="ai" aria-hidden="true">í</span></span>
   </div>
   <div class="head-info">
@@ -201,7 +201,7 @@
     </section>
     <section id="emptyState" class="empty ws-card glass hidden">
       <div class="empty-inner">
-        <svg class="empty-mark" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M5 3.5 11.5 7.18 9.5 17.95 5 20.5Z"/><path d="M14.81 7.23 20.4 10.4 13.5 14.31Z"/></svg>
+        <svg class="empty-mark" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="50" fill="currentColor"/><rect x="73" y="35" width="110" height="187" rx="19" fill="var(--accent-ink)"/><clipPath id="cortaiMark2"><rect x="73" y="35" width="110" height="187" rx="19"/></clipPath><path d="M60 74 196 164" stroke="currentColor" stroke-width="14" clip-path="url(#cortaiMark2)"/></svg>
         <h2>Manda os takes no chat que a gente corta.</h2>
         <p>Escreva <code>/cortai</code> no chat junto com os vídeos: cole os caminhos,
           a pasta inteira ou arraste os arquivos pra conversa.</p>
