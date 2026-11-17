@@ -115,6 +115,10 @@ inteiro com um cenário 3D e objetos que contam a história.
 | **Fase 2 — Visual** | Legenda animada, headline de capa, câmera dinâmica (zoom nos cortes e aproximação lenta), efeitos, gráficos, palavras atrás de você, efeitos sonoros e trilha com IA. |
 | **Fase 3 — Postagem** | Legenda de Instagram, TikTok, YouTube Shorts (com título) e LinkedIn, hashtags e palavras-chave, para editar e copiar na aba Postagem. |
 
+### Novidades da versão 2.4.0
+
+- O que mudou, em uma ou duas frases para o comprador.
+
 ### Novidades da versão 2.3.0
 
 - Atualização automática: uma vez por dia, ao usar `/cortai`, o Cortaí confere
