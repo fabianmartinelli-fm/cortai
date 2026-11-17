@@ -110,6 +110,21 @@ inteiro com um cenário 3D e objetos que contam a história.
 | **Fase 2 — Visual** | Legenda animada, headline de capa, câmera dinâmica (zoom nos cortes e aproximação lenta), efeitos, gráficos, palavras atrás de você, efeitos sonoros e trilha com IA. |
 | **Fase 3 — Postagem** | Legenda de Instagram, TikTok, YouTube Shorts (com título) e LinkedIn, hashtags e palavras-chave, para editar e copiar na aba Postagem. |
 
+### Novidades da versão 2.2.0
+
+- Motion loops: 76 animações em loop, sem emenda visível, na cor de destaque do
+  vídeo. São 40 fundos (profundidade, linhas, pontos, formas, minimalistas) e 36
+  animações de forma (morph, quique, explosão, ritmo, desenho). Entram atrás de
+  você, atrás do título de abertura, como corte de tela cheia numa pausa ou
+  como destaque pequeno numa palavra.
+- Conferência de emenda dos loops (`loop_check.py`): mede o salto no ponto de
+  repetição e procura quadro solto.
+- Correção de olhar para a câmera (opcional): puxa o olhar de quem lê o
+  teleprompter para a lente, acompanhando cada piscada real. Funciona melhor no
+  desvio para os lados; o próprio teste reprova o resultado quando o ganho é
+  pequeno.
+- A transição de silhueta agora aceita um loop como novo fundo.
+
 ### Novidades da versão 2.1.1
 
 - Novo gráfico de caixa de entrada: conversas esperando resposta, com a
