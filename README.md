@@ -36,8 +36,13 @@ estão os seus vídeos** e use, nesta ordem:
    postagem soarem como você, não como um texto genérico.
 3. `/cortai` + os seus vídeos na mesma mensagem.
 
-**Atualizar** é rodar o mesmo comando de novo: a skill é substituída pela versão
-mais recente e o seu perfil em `~/.cortai/` não é tocado.
+**Atualizar é automático.** Uma vez por dia, quando você usa `/cortai`, a skill
+pergunta ao site qual é a versão atual e, se houver uma mais nova, se atualiza
+sozinha e avisa em uma linha. O seu perfil em `~/.cortai/` não é tocado. Para
+desligar, crie um arquivo vazio `~/.cortai/sem-atualizacao` (ou defina
+`CORTAI_NO_UPDATE=1`): a skill passa só a avisar que existe versão nova. Rodar o
+comando do e-mail de novo continua funcionando e instala a versão mais recente na
+hora.
 
 ### O que você precisa
 
@@ -266,7 +271,9 @@ bucket `cortai-releases` do Supabase.
 
 ### Atualizar
 
-Rode os dois comandos do passo 3 de novo.
+Rode os dois comandos do passo 3 de novo. (A atualização automática diária vale
+para quem instalou pelo comando do e-mail; esta instalação interna não tem
+licença e não é atualizada sozinha.)
 
 ---
 

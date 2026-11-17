@@ -26,6 +26,15 @@ editing, read `SKILL.md`. Always read `helpers/` — that's where the scripts li
 > venv. Those are local operations on a machine whose owner is in the
 > conversation.
 
+**Updates are automatic for buyers.** Once a day, the first step of `/cortai`
+(`helpers/update_check.py`) asks the seller's site for the current version, using
+the license file the e-mailed command writes (`~/.cortai/licenca.json`), and
+re-runs that same install command when a newer one exists. No license file (the
+`gh` install above) means no check. To turn it off, create an empty
+`~/.cortai/sem-atualizacao` or set `CORTAI_NO_UPDATE=1`; the skill then only
+reports that a new version exists. Re-running the install command by hand still
+works and is still the way to update immediately.
+
 ## What the install consists of
 
 1. The skill directory itself — `~/.claude/skills/cortai`, or the equivalent for

@@ -12,6 +12,23 @@ description: Cortaí, Editor de Vídeos com IA — FM Solutions' conversation-dr
 > FM Solutions. Instalador: `cortai_install.py`. As chaves `edvid.*` do navegador
 > ficam como no original, para não perder preferências de quem já usava.
 
+## First, on every `/cortai` (auto and gated) — update check
+
+Before anything else, run `uv run python helpers/update_check.py` from the skill
+directory. It costs one HTTP request a day and prints nothing when there is
+nothing to do (no license file, checked in the last 24 h, already current,
+offline) — then just carry on. It never blocks: it always exits 0.
+
+- Output starts with `CORTAI_ATUALIZADO` → tell the user in one line what
+  changed, then **re-read this SKILL.md before continuing**: the instructions on
+  disk are now newer than the ones in your context, and acting on the old copy
+  is how a fixed bug comes back.
+- `CORTAI_NOVA_VERSAO`, `CORTAI_ATUALIZACAO_FALHOU` or `CORTAI_LICENCA_INATIVA`
+  → mention it in one line and carry on with the edit.
+
+Why here and not at install time: a buyer installs once and edits for months;
+without this, every fix shipped after the purchase stays on the seller's site.
+
 ## Principle
 
 1. **Two phases, one gate between them.** PHASE 1 is the clean cut + color grade; PHASE 2 is captions, graphics and images. (Hard Rule 1 enforces the gate.) Every edit then ENDS with PHASE 3: the publication caption (see below). An optional PHASE 0 writes the script before anything is recorded.
@@ -146,6 +163,9 @@ Phase 1:
 
 Phase 2 helpers (captions, face tracking, image search, music) are listed in
 the track reference you load after the gate.
+
+Every run:
+- **`update_check.py [--check] [--force]`** — the once-a-day self-update described at the top of this file. Stdlib-only, so it works before the venv is known to be healthy. `--check` reports without installing; `CORTAI_NO_UPDATE=1` or an empty `~/.cortai/sem-atualizacao` makes that the default. Never auto-updates a git clone. `--self-test` checks its pure logic offline.
 
 Interface:
 - **`preview_server.py --root <edit> [--port 4820]`** — serves the standard preview interface (see the Preview interface section). App code lives at `assets/preview/` and is IMMUTABLE.
