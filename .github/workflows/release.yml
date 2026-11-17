@@ -1,0 +1,64 @@
+# Publica uma versão do Cortaí quando uma tag vX.Y.Z chega ao GitHub.
+#
+# A tag é criada por scripts/nova-versao.sh, que também sobe o pyproject.toml e
+# grava as notas da versão na mensagem da tag. Daqui em diante tudo é automático:
+#   1. scripts/publicar.sh: pacote no Supabase (cortai-X.Y.Z e cortai-latest) e,
+#      só depois, a linha em cortai_releases, que é o que dispara a atualização
+#      automática dos compradores (helpers/update_check.py).
+#   2. release no GitHub com o tarball, o zip e o cortai_install.py.
+# A chave de serviço do Supabase vive só no segredo SUPABASE_SERVICE_ROLE_KEY do
+# repositório: nunca passa pelo terminal de ninguém nem pelo histórico do shell.
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Notas da versão (mensagem da tag)
+        id: notas
+        run: |
+          git fetch --force --tags origin
+          NOTAS="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | sed '/^-----BEGIN/,$d')"
+          [ -n "$NOTAS" ] || { echo "a tag $GITHUB_REF_NAME não tem mensagem: use scripts/nova-versao.sh" >&2; exit 1; }
+          {
+            echo "texto<<FIM_NOTAS"
+            echo "$NOTAS"
+            echo "FIM_NOTAS"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Pacote no Supabase e versão registrada
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NOTAS: ${{ steps.notas.outputs.texto }}
+        run: ./scripts/publicar.sh
+
+      - name: Release no GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTAS: ${{ steps.notas.outputs.texto }}
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          git archive --format=zip --prefix=cortai/ -o dist/cortai.zip "$GITHUB_REF_NAME"
+          {
+            echo "$NOTAS"
+            echo
+            echo "Quem já comprou recebe esta versão sozinho na próxima vez que usar o /cortai."
+          } > dist/notas-release.md
+          gh release create "$GITHUB_REF_NAME" --title "Cortaí $V" --notes-file dist/notas-release.md \
+            "dist/cortai-$V.tar.gz" dist/cortai.zip cortai_install.py

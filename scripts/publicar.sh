@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Empacota o Cortaí e publica no Supabase Storage (bucket `cortai-releases`).
 #
+# Normalmente quem roda é o GitHub (.github/workflows/release.yml), disparado pela
+# tag que scripts/nova-versao.sh cria. Rodar à mão continua valendo para emergência.
+#
 #   SUPABASE_URL=https://xxxx.supabase.co SUPABASE_SERVICE_ROLE_KEY=… \
 #     NOTAS="o que mudou, numa linha" scripts/publicar.sh
 #   scripts/publicar.sh --sem-upload      # só gera dist/cortai-<versão>.tar.gz
