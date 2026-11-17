@@ -31,6 +31,7 @@ import {fitText} from '@remotion/layout-utils';
 import {Sfx, DynamicVideo, cameraAt} from './Main';
 import {PresetBackdrop, ACCENT} from './Stage';
 import {World} from './World';
+import {LoopCanvas} from './loops';
 import type {Scene} from './Stage';
 import editData from '../public/edit-data.json';
 import personData from '../public/person_box.json';
@@ -418,6 +419,7 @@ const MaskBgBody: React.FC<{bg: NonNullable<Scene['bg']>; cam?: Scene['bgCamera'
   const body =
     bg.kind === 'preset' ? <PresetBackdrop preset={bg.preset ?? 'studio'} />
       : bg.kind === 'color' ? <AbsoluteFill style={{background: bg.color ?? '#0b0d12'}} />
+      : bg.kind === 'loop' ? <LoopCanvas spec={{...bg, loop: bg.loop ?? 'perspectiveFloor'}} width={width} height={height} />
       : bg.kind === 'video' ? <OffthreadVideo src={staticFile(bg.src!)} muted style={media} />
       : <Img src={staticFile(bg.src!)} style={media} />;
   // the scene's own bgCamera start, so the hand-over to the scene is seamless
