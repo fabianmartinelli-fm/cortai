@@ -5,7 +5,7 @@
 #   scripts/nova-versao.sh 2.4.0 "…" --sem-push   # prepara tudo e para antes do push
 #
 # Na main limpa e em dia com o GitHub: sobe a versão no pyproject.toml e no uv.lock,
-# acrescenta "Novidades da versão" no README, faz o commit "release: X.Y.Z", cria a
+# acrescenta "Novidades da versão" no CHANGELOG.md, faz o commit "release: X.Y.Z", cria a
 # tag anotada vX.Y.Z com as notas e envia main + tag. O resto (pacote no Supabase,
 # linha em cortai_releases, release no GitHub) é o workflow .github/workflows/release.yml.
 # As notas viram o aviso que o comprador vê ao atualizar: escreva para ele, sem jargão.
@@ -38,15 +38,15 @@ def troca(caminho, velho, novo):
     open(caminho, "w").write(s.replace(velho, novo))
 troca("pyproject.toml", f'version = "{atual}"', f'version = "{nova}"')
 troca("uv.lock", f'name = "cortai"\nversion = "{atual}"', f'name = "cortai"\nversion = "{nova}"')
-s = open("README.md").read()
+s = open("CHANGELOG.md").read()
 m = re.search(r"^### Novidades da versão ", s, re.M)
-if not m: sys.exit("README.md: não achei '### Novidades da versão'")
+if not m: sys.exit("CHANGELOG.md: não achei '### Novidades da versão'")
 item = textwrap.fill(notas, 80, initial_indent="- ", subsequent_indent="  ")
 s = s[:m.start()] + f"### Novidades da versão {nova}\n\n{item}\n\n" + s[m.start():]
-open("README.md", "w").write(s)
+open("CHANGELOG.md", "w").write(s)
 PY
 
-git add pyproject.toml uv.lock README.md
+git add pyproject.toml uv.lock CHANGELOG.md
 git commit -q -m "release: $V" -m "$NOTAS"
 git tag -a "v$V" -m "$NOTAS"
 echo "versão $V pronta (commit $(git rev-parse --short HEAD), tag v$V)."

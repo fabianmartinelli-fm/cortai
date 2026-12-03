@@ -4,16 +4,16 @@
 # ///
 """One-command installer for the Cortaí skill (FM Solutions' fork of Edvid).
 
+    uv run https://github.com/fabianmartinelli-fm/cortai/releases/latest/download/cortai_install.py
+
+That is the public path: it downloads the latest release of the public GitHub
+repository (no account, no `gh`) and installs it. `--ref main` installs the
+development branch instead; a private fork still works with `gh auth login` or
+GH_TOKEN (the anonymous download is tried first).
+
     uv run --script cortai_install.py --pacote <cortai-X.Y.Z.tar.gz | URL>
 
-That is the buyer's path: the site's install.sh downloads the release tarball
-and runs this script from inside it. No GitHub account, no `gh`.
-
-Internal path (default, no --pacote): the repository is private, so log in
-first with `gh auth login` and then
-
-    gh release download -R fabianmartinelli-fm/cortai -p cortai_install.py --clobber
-    uv run cortai_install.py
+installs from a release tarball instead (the site's install.sh for buyers).
 
 The PEP 723 block above is what makes `uv run --script` work with no project.
 Re-running either way replaces the install with the version given (update);
@@ -45,6 +45,7 @@ Deliberately stdlib-only: it has to run before anything is installed.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -141,6 +142,27 @@ def github_token() -> str | None:
     return None
 
 
+def resolve_ref(repo: str, ref: str) -> str:
+    """'latest' -> the tag of the newest GitHub release (anonymous API), else 'main'."""
+    if ref != "latest":
+        return ref
+    try:
+        req = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest",
+                                     headers={"Accept": "application/vnd.github+json", "User-Agent": "cortai-install"})
+        tok = github_token()
+        if tok:
+            req.add_header("Authorization", f"Bearer {tok}")
+        with urllib.request.urlopen(req, timeout=30) as r:
+            tag = json.loads(r.read().decode("utf-8")).get("tag_name")
+        if tag:
+            log(f"  última versão publicada: {tag}")
+            return tag
+    except Exception:
+        pass
+    log("  não achei a última versão publicada; instalando a branch main")
+    return "main"
+
+
 def fetch_repo(repo: str, ref: str, into: Path, label: str) -> Path | None:
     """Download and unpack `repo` at `ref`. Returns the unpacked directory.
 
@@ -159,12 +181,12 @@ def fetch_repo(repo: str, ref: str, into: Path, label: str) -> Path | None:
         except Exception as e:
             last = e
     else:
-        # The Cortaí repo is private (sold access): the anonymous codeload URL 404s.
-        # Retry through the API with the buyer's own GitHub credentials.
+        # A private fork: the anonymous codeload URL 404s. Retry through the API
+        # with the user's own GitHub credentials.
         token = github_token()
         if not token:
             log(f"  ! não consegui baixar {repo}@{ref}: {last}")
-            log("    Repositório privado: faça login com `gh auth login` (com a conta que tem acesso)")
+            log("    Confira a conexão. Se for um fork privado, faça `gh auth login` (conta com acesso)")
             log("    ou defina GH_TOKEN, e rode o instalador de novo.")
             return None
         try:
@@ -421,7 +443,9 @@ def main() -> None:
     ap.add_argument("--pacote", default=None, metavar="TAR.GZ|URL",
                     help="instalar de um tarball (caminho local ou URL) em vez do GitHub; "
                          "não precisa de gh nem de conta do GitHub")
-    ap.add_argument("--ref", default="main", help="branch ou tag do GitHub (padrão: main; ignorado com --pacote)")
+    ap.add_argument("--ref", default="latest",
+                    help="tag ou branch do GitHub (padrão: a última versão publicada; 'main' para a de "
+                         "desenvolvimento; ignorado com --pacote)")
     ap.add_argument("--target", default=None,
                     help="pasta de skills específica, em vez de detectar")
     ap.add_argument("--force", action="store_true",
@@ -451,7 +475,7 @@ def main() -> None:
         if args.pacote:
             src = fetch_pacote(args.pacote, Path(tmp))
         else:
-            src = fetch_repo(REPO, args.ref, Path(tmp), "cortai")
+            src = fetch_repo(REPO, resolve_ref(REPO, args.ref), Path(tmp), "cortai")
         if src is None:
             sys.exit(1)
         # One agent failing must not cost the others. A locked directory under

@@ -161,6 +161,43 @@ def run_installer(base: str, token: str) -> str | None:
             pass
 
 
+GITHUB_REPO = "fabianmartinelli-fm/cortai"
+INSTALL_CMD = f"uv run https://github.com/{GITHUB_REPO}/releases/latest/download/cortai_install.py"
+
+
+def open_source_notice(home: Path, force: bool) -> None:
+    """No license (installed from the public GitHub): at most once a day, ask the
+    GitHub API for the latest release and only TELL the user — never install. A
+    copy nobody bought must not run downloaded code by itself; the command to
+    update is printed instead. A git clone gets `git pull`."""
+    state_p = home / "update_check.json"
+    state = read_json(state_p)
+    now = time.time()
+    if not due(state, now, force):
+        return
+    state["checked_at"] = int(now)
+    write_state(state_p, state)
+    req = urllib.request.Request(f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
+                                 headers={"Accept": "application/vnd.github+json", "User-Agent": "cortai-update-check"})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            info = json.loads(r.read().decode("utf-8"))
+    except Exception:
+        return
+    nova = str(info.get("tag_name") or "").lstrip("v") if isinstance(info, dict) else ""
+    if parse_version(nova) is None:
+        return
+    state["latest"] = nova
+    write_state(state_p, state)
+    atual = installed_version(SKILL_DIR)
+    if not is_newer(nova, atual):
+        return
+    notas = one_line(info.get("body"))
+    sufixo = f": {notas}" if notas else ""
+    como = "git pull" if (SKILL_DIR / ".git").exists() else INSTALL_CMD
+    print(f"CORTAI_NOVA_VERSAO {nova}{sufixo} (para atualizar: {como})")
+
+
 def main(argv: list[str]) -> None:
     check_only = "--check" in argv
     force = "--force" in argv
@@ -172,6 +209,7 @@ def main(argv: list[str]) -> None:
     token = lic.get("token")
     base = resolve_base(lic.get("base"), os.environ.get("CORTAI_UPDATE_BASE"))
     if not token_ok(token) or base is None:
+        open_source_notice(home, force)
         return
 
     state_p = home / "update_check.json"
