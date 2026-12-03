@@ -115,6 +115,15 @@ inteiro com um cenário 3D e objetos que contam a história.
 | **Fase 2 — Visual** | Legenda animada, headline de capa, câmera dinâmica (zoom nos cortes e aproximação lenta), efeitos, gráficos, palavras atrás de você, efeitos sonoros e trilha com IA. |
 | **Fase 3 — Postagem** | Legenda de Instagram, TikTok, YouTube Shorts (com título) e LinkedIn, hashtags e palavras-chave, para editar e copiar na aba Postagem. |
 
+### Novidades da versão 2.5.0
+
+- Confere o que foi falado no corte (pega falso começo escondido), mede e limpa
+  ruído de fundo, mede o estilo de um vídeo de referência, leva gráficos e
+  legendas junto quando o corte muda, sincroniza duas câmeras ou microfone
+  separado, evita travar com vídeo que está só no iCloud e traz 7 transições
+  novas e marcadores na tela. Também corrige gráficos, zoom e voz que caíam um
+  quadro atrasados.
+
 ### Novidades da versão 2.4.0
 
 - O que mudou, em uma ou duas frases para o comprador.
