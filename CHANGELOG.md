@@ -2,6 +2,12 @@
 
 A versão mais recente fica no topo. Cada item é o aviso que aparece ao atualizar.
 
+### Novidades da versão 2.5.2
+
+- Código aberto: qualquer pessoa instala com um comando, sem conta. Quem
+  instalou sem licença recebe um aviso por dia quando sai versão nova, com o
+  comando para atualizar. README novo em português, inglês e espanhol.
+
 ### Novidades da versão 2.5.1
 
 - Confere o que foi falado no corte (pega falso começo escondido), mede e limpa
