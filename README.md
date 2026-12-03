@@ -236,6 +236,12 @@ Issues and pull requests are welcome: bugs, footage that broke the cut, translat
 - `python3 helpers/update_check.py --self-test` checks the update logic offline.
 - The banners in this README come from `scripts/readme_art.py` (one string table per language). Changed a string? Run `python3 scripts/readme_art.py`.
 
+## Supporters
+
+The code is free. People who buy the paid version at [fabianmartinelli.com/cortai](https://fabianmartinelli.com/en/cortai) get the install done for them, automatic updates and e-mail support, and can have their name listed here if they want. Thank you for keeping the project maintained.
+
+No names yet.
+
 ## License and credits
 
 Code under the MIT license ([LICENSE](LICENSE)). Third-party credits and licenses in [NOTICE.md](NOTICE.md).

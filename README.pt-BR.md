@@ -236,6 +236,12 @@ Issues e pull requests são bem-vindos: bug, caso de vídeo que quebrou o corte,
 - `python3 helpers/update_check.py --self-test` confere a lógica de atualização sem rede.
 - Os banners deste README saem de `scripts/readme_art.py` (uma tabela de textos por idioma). Mudou um texto? Rode `python3 scripts/readme_art.py`.
 
+## Apoiadores
+
+O código é grátis. Quem compra a versão paga em [fabianmartinelli.com/cortai](https://fabianmartinelli.com/pt/cortai) recebe a instalação pronta, atualização automática e suporte por e-mail, e pode ter o nome aqui, se quiser. Obrigado por manter o projeto vivo.
+
+Ainda não há nomes.
+
 ## Licença e créditos
 
 Código sob licença MIT ([LICENSE](LICENSE)). Créditos e licenças de terceiros em [NOTICE.md](NOTICE.md).
