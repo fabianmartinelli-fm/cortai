@@ -44,7 +44,10 @@ fi
 mkdir -p dist
 ARQ="dist/cortai-${VERSAO}.tar.gz"
 git archive --format=tar.gz --prefix="cortai-${VERSAO}/" -o "$ARQ" HEAD
-tar -tzf "$ARQ" | grep -q "^cortai-${VERSAO}/cortai_install.py$" \
+# Lista primeiro, procura depois: `tar | grep -q` com pipefail falha sozinho (grep sai no
+# primeiro achado, tar leva SIGPIPE, "tar: stdout: write error") e derrubou 2.4.0 e 2.5.0.
+LISTA="$(tar -tzf "$ARQ")"
+grep -qx "cortai-${VERSAO}/cortai_install.py" <<<"$LISTA" \
   || { echo "cortai_install.py não está na raiz do pacote" >&2; exit 1; }
 echo "pacote: $ARQ ($(du -h "$ARQ" | cut -f1))"
 
