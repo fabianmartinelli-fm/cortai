@@ -148,6 +148,14 @@ Phase 1:
 - **`audio_offset.py <file> <reference>`** — offset of one file's audio against another's at the head, middle and tail, with a CONSTANT / DRIFT verdict. Decides whether Remotion's own audio can be delivered.
 - **`speech_regions.py <video>`** — acoustic speech intervals via silencedetect. The source of truth for cut EDGES (Whisper times drift/stretch). Answers *where* speech is — never *how loud* it is.
 - **`voice_levels.py <video> [--edit-dir <dir>] [--edl edl.json] [--drop-db 5]`** — the source of truth for speech LEVEL. Flags every phrase, run and EDL range ≥5 dB under the speaker's own median and sizes a `gain_db`. It catches what nothing else does: a whispered aside where the transcript is perfect, `speech_regions` says "speech" and `verify_cut` finds no fault — and the viewer still cannot hear it. **Run it before writing the EDL.**
+- **`video_lag_check.py <edit>/remotion [--cuts 3]`** — measures the frame on which Remotion's render actually changes picture on a cut (copy of the project, overlays and camera off) against `cut.mp4`, and fails when `src/lag.ts` (`VIDEO_LAG`) disagrees. Run it after every Remotion upgrade: an assumed lag of 1 that the engine no longer had put every cut-bound overlay and zoom step a frame late until 03/12/2026.
+- **`measure_reference.py <video-or-url> --out <dir> [--transcribe] [--cut-ratio 5]`** — when the user says "faz igual a esse vídeo", measure the reference's EDITING LANGUAGE instead of guessing it: cuts and jump cuts per minute (one-frame difference spikes; 82% recall, 100% precision on a jump-cut Reel at the default ratio, a few false cuts on handheld raw takes; `--cut-ratio 3.5` trades precision for recall), median shot length, punch-in share (estimated), face presence/size, on-screen text share and bands, loudness, speech share, music bed (estimated), brightness/saturation/cast, words/min with `--transcribe`. Every value is labelled measured / estimated / unknown. Writes `reference.json`, `reference.md` (a PT-BR style guide with a "não copiar" section: content, text, brand, music are never copied) and a contact sheet. A link goes through `ingest_url.py`; Instagram often needs login, so ask for the file when the download fails. Use the guide to set pace (cut rate, zoomCuts), caption band and loudness; the scene plan still comes from THIS video's content.
+- **`retime_edit.py <edit> --old-edl <edl before the change> [--apply]`** — carries Phase 2 along after ANY change to an approved cut (a range removed, a false start cut, a take swapped, a pause tightened). Builds an old→new time map from the two `jcut_timeline`s (picture map for edit-data times, audio map for transcript words), remaps every time field of `edit-data.json` (unknown numeric keys are reported, never guessed), shifts and drops transcript words, regenerates `segments.json` (asserted against the segment files and the decoded cut), `captions.json`, `track.json`, and copies the new `cut.mp4` into `remotion/public/`. Backups in `<edit>/retime_bak/<stamp>/`; it refuses to apply the same change twice. Without `--apply` it only prints the map and the plan. Word times can land up to ~2 frames off (render.py quantises audio offsets to frames); re-transcribe the new cut when karaoke-tight timing matters. Replaces shifting times by hand (01/12/2026: a 0.9 s cut at 24 s moved 70+ fields).
+- **`tighten_cut.py <edit> [--max-pause 0.35] [--apply]`** — shortens pauses INSIDE takes of an already approved cut: splits the range in source time (trail ≥ 250 ms and lead 30 ms kept, never inside a word, J-cut junctions untouched), re-renders Phase 1, runs `verify_cut`, then `retime_edit` so captions and graphics follow. Dry run lists each pause (cut time, length, what would be removed, the residual pause heard after the J-cut). Pauses under ~0.45 s usually leave nothing to cut once the trail is kept; the first and last pause of the video are not touched.
+- **`sync_sources.py <primary> <other> [...] --edit-dir <edit> [--max-lag 600]`** — syncs simultaneous recordings by their audio (two cameras, camera + lav, camera + phone recorder): 10 ms loudness envelopes for the coarse lag, GCC-PHAT at head/middle/tail for sample accuracy and clock drift. Writes `<edit>/synchronization.json`; exit 1 when a source cannot be trusted (low confidence). The EDL then takes picture and sound from different files — see `audio_source` under "EDL format". Method from editonny's sync_cameras.py (MIT), rewritten.
+- **`icloud_guard.py <file|folder> [...] [--no-download]`** — finds macOS iCloud placeholders ("dataless": the file shows in Finder but its content is in the cloud) and asks macOS to download them, waiting up to 2 min. ffprobe/ffmpeg on a placeholder hang for minutes with no message, and a killed ffmpeg leaves "moov atom not found". `transcribe.py` already calls it per source; run it on the footage folder before the first ffprobe when the footage lives under Documents, Desktop or iCloud Drive.
+- **`denoise_audio.py <source> --edit-dir <edit> [--apply] [--mode light|strong]`** — background noise and voice defects on the SOURCE, before the EDL. With no flag it only measures: speech level vs the noise in the source's own pauses (≥ 30 dB `clean`, 20–30 `light`, < 20 `strong`), clipping (runs stuck at the peak, with times to listen) and says echo is not measured. `--apply` runs highpass 80 Hz + afftdn with a noise profile sampled from those pauses (method from editonny, MIT), removes afftdn's delay by cross-correlation and writes `<edit>/clean/<name>.mp4` with the picture copied untouched; `APPLY VERDICT: PASS` needs the voice on the same sample (±8), the same frame count and a correlation > 0.4. Run it LAST among the source fixes (after `stabilize_light` and `eye_contact`), on the file the EDL will cut, and point the EDL `sources` at the clean file. Measured on pink noise at −48 dB under phone speech: noise −19 dB, voice level unchanged (−31.5 → −31.3 dB).
+- **`audit_speech.py <edit> [--cut cut.mp4] [--no-isolate]`** — what is SAID in the rendered cut. `verify_cut` hears pauses and levels, not words: a false start the aligner glued onto a stretched word ("vez?" 1.2 s long, hiding "Copiar dando...") passed every check on a delivered Reel (01/12/2026). This finds speech the cut transcript does not explain (a region starting inside a stretched word, or speech no word covers), transcribes each such window ALONE, and reports words heard there that the transcript lacks; it also diffs the words the EDL meant to keep (source transcripts inside each range) against the cut transcript. Exit 1 on hidden speech or a missing/extra run of 2+ words; single-word spelling changes are notes. Writes `verify/audit_speech.json`.
 - **`audio_to_video.py <audio> --dest <videos_dir>`** — a narration file becomes a source (black 1080×1920 picture under the voice), so a faceless edit runs through the same Phase 1.
 - **`screen_record.py <url> -o <mp4|png> [--steps steps.json] [--size WxH] [--shot]`** — records a real page being used (pointer glides, clicks, typing, eased scroll, highlight boxes) for a layout panel. http(s) only, refuses password fields. Needs `uv sync --extra screen`. Rules in `references/auto.md` → "Screen recordings".
 - **`palette.py <video> [--json]`** — the edit's accent from the footage: dominant saturated hue of the room, skin and greys excluded. `accent: null` when the room has no colour of its own. Used by the auto mode so the graphics share the light of the set.
@@ -323,8 +331,10 @@ the layer questions in chat.
     `from` → `to`). Fix the word(s) in `transcripts/cut.json`, regenerate
     `captions.json` (and `caption-cues.json` for stacked), and re-render
     **Phase 2 only**, because the picture did not change.
-  - Any edl change on Fase 2 means re-render Phase 1 → rebuild segments.json →
-    Phase 2 → remix the soundtrack. Keep the approved grade and style.
+  - Any edl change on Fase 2 means re-render Phase 1 → `retime_edit.py <edit>
+    --old-edl <copy of the EDL before the change> --apply` (segments.json,
+    captions and every edit-data time follow) → Phase 2 → remix the soundtrack.
+    Copy `edl.json` BEFORE editing it: retime needs the old jcut_timeline. Keep the approved grade and style.
   - The timeline divider (drag / double-click) is per-viewer UI state. Nothing
     is sent.
 
@@ -412,7 +422,7 @@ without footage, launch the preview and ask for the videos in one line.
    announces it. That button IS the go for Phase 1, so run steps 1–7 without
    re-asking what the user already set, then delete the file. An aspect other
    than `source` goes into the EDL as `"aspect"` (see below).
-1. **Inventory.** URL source? `ingest_url.py` first (`--section` when only a range of a longform video matters). `ffprobe` every source. `transcribe_batch.py` (or `transcribe.py`) → `pack_transcripts.py` → read `takes_packed.md`. Note dimensions/orientation and whether it looks flat/LOG. Material you can't picture from the transcript → `watch_video.py` for a one-Read visual survey. **`<edit>/roteiro.md` exists (Phase 0)?** Its "Texto para gravar" is the intended script: map every take to its paragraphs and list paragraphs missing from all takes or recorded more than once — that list goes into the strategy (step 5).
+1. **Inventory.** URL source? `ingest_url.py` first (`--section` when only a range of a longform video matters). Footage under Documents/Desktop/iCloud Drive? `icloud_guard.py <folder>` before anything opens it. `ffprobe` every source. `transcribe_batch.py` (or `transcribe.py`) → `pack_transcripts.py` → read `takes_packed.md`. Note dimensions/orientation and whether it looks flat/LOG. Material you can't picture from the transcript → `watch_video.py` for a one-Read visual survey. **`<edit>/roteiro.md` exists (Phase 0)?** Its "Texto para gravar" is the intended script: map every take to its paragraphs and list paragraphs missing from all takes or recorded more than once — that list goes into the strategy (step 5).
 2. **Pre-scan** `takes_packed.md` for verbal slips, mis-speaks, and dead-air-stretched words (Whisper stretches a word's end across silence — verify long "phrases" against `speech_regions.py`/waveform before trusting them). **Then run `voice_levels.py` on every source** — the transcript is level-blind, so an inaudible passage reads exactly like a normal one. Anything it flags is a decision to make BEFORE the EDL: boost it with `gain_db`, or cut the take entirely.
 3. **Ask only what blocks the cut.** Default is no question: the takes, their order and the source aspect already answer length, format and story. Ask only when the material cannot decide (two takes say opposite things, the audio is unusable, a longform job has no target length). One question, then keep going.
 4. **Detect the colour profile — do NOT ask.** Run `detect_color.py <source>`.
@@ -435,9 +445,14 @@ without footage, launch the preview and ask for the videos in one line.
    source and fixed it. `drifting` ⇒ `--apply` and point the EDL `sources` at
    `stable/<name>.mp4` BEFORE cutting, and say so in one line in chat. `stable` ⇒
    nothing to do.
+   **Then the noise, on every source, as the last source step:** `denoise_audio.py
+   <file the EDL will cut> --edit-dir <edit>`. `light`/`strong` ⇒ `--apply` and point
+   the EDL `sources` at `clean/<name>.mp4`; `clean` ⇒ nothing. `clipping: definite`
+   cannot be repaired here: say which times to listen to, and prefer another take
+   of that line when one exists.
 5. **State the cut strategy and keep going** (2–4 sentences in chat: shape, takes used, grade, length estimate — plus the `roteiro.md` gaps when there is one). It is a heads-up, not a gate: do not wait. The one gate is step 8.
 6. **Execute.** Produce `edl.json` (schema below; editor sub-agent brief for multi-take). Set cut edges from `speech_regions.py`, not raw Whisper times. Render: `render.py edl.json -o cut.mp4 --no-subtitles` (+`--voice-master` if wanted; longform: `--keep-resolution`). **The J-cut runs by default** — see below; you do not ask for it and you do not configure it per project.
-7. **Self-eval (numeric first).** `verify_cut.py edl.json cut.mp4` (longform: `--min-silence 1.2`). Clean → done. Flags → `timeline_view` ONLY the flagged junctions, fix, re-render. Cap 3 loops, then surface remaining flags to the user.
+7. **Self-eval (numeric first).** `verify_cut.py edl.json cut.mp4` (longform: `--min-silence 1.2`), then `audit_speech.py <edit>` (what is said: hidden false starts, words lost or left over against the plan). Both clean → done. A hidden-speech finding is fixed in the EDL (end the range before it, or start the next one after it), never in the captions. Flags → `timeline_view` ONLY the flagged junctions, fix, re-render. Cap 3 loops, then surface remaining flags to the user.
 8. **Show `cut.mp4` and wait for approval.** The phase gate.
 9. **Open the Estilo tab** — `"awaitingStyle": true` in `state.json`, and let the
    user pick the editing style, the caption style and the edit elements in the UI
@@ -613,6 +628,19 @@ letterbox) and scales. Omit it to keep the footage's own orientation.
 trim up to 2f); `false` butt-joins instead. After a render, `render.py` adds a
 `jcut_timeline` array — the real per-take video/audio offsets in the output. That
 block, not `Σ(end−start)`, is the timeline Phase 2 and the preview must use.
+
+`audio_source` (per range) + `sync` (top level): picture from `source`, sound from
+another recording of the same moment — a second camera, a lav or a phone used as
+recorder. Measure first with `sync_sources.py <primary> <others…> --edit-dir <edit>`
+(names = the EDL `sources` keys); it writes `synchronization.json` (other_time =
+offset_s + scale·primary_time; scale ≠ 1 only when the clocks drift more than a
+frame). `render.py` reads `"sync"` (default `<edit>/synchronization.json`) and maps
+each range's audio through it, composing through the primary when the picture
+source is not the primary; `audio_offset_s` is a manual trim on top. Fades,
+`gain_db`, voice master and the J-cut are unchanged. Measured: offsets within 0.1 ms,
+0.1% drift recovered, the synced render within 0.01 ms of a native one. `verify_cut`
+and the caption transcript still assume each range's own `source`: transcribe the
+cut, not the sources, when ranges use `audio_source`.
 
 `gain_db`: per-range level correction in dB, sized by `voice_levels.py`. Applied at
 extraction, before the edge fades, with a limiter on any boost so a loud syllable

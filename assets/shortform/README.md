@@ -110,6 +110,62 @@ library with `cues` and `props` (also valid as a `splitInserts[].src`), and
 `world` (the faceless video). The template above ships `fps: 24` and
 `durationSec: 30`: set both from `cut.mp4` before the first still.
 
+## Cut transition styles (`transitions[].style`)
+
+`style` on an entry, or on `transitionStyle` for every cut. Absent or `"flash"`
+= the classic flash driven by `kind` (beam/white/zoom/glitch) — old edit-data
+render the same frames. `kind: "mask"` is untouched.
+
+```jsonc
+"transitionStyle": {"strength": "media", "style": "glow"},   // window 7/10/14f by strength
+"transitions": [
+  {"at": 8.0, "style": "zoom"},                   // push-in through the face, incoming lands 1.08 → 1
+  {"at": 19.1667, "style": "whip", "dir": "left"},// left|right|up|down: slide + directional motion blur
+  {"at": 20.6333, "style": "glitch"},             // 4 frames (c-2…c+1): RGB split + torn slices
+  {"at": 39.0667, "style": "blinds"},             // 8 bars close on c, keep travelling down to open
+  {"at": 44.0333, "style": "iris", "x": 0.5, "y": 0.4}, // circle closes on the face (x/y optional, source fractions)
+  {"at": 72.7667, "style": "filmburn"},           // warm light leak across the cut
+  {"at": 75.1667}                                 // the classic flash
+]
+```
+
+`at` exactly as segments.json states it; every style peaks on
+`round(at·fps) + VIDEO_LAG` (accelerating in, decelerating out). zoom / whip /
+glitch / glow / filmburn act on the picture: Main wraps the picture layers
+(Stage → CustomGraphics, not the hook or captions) in `<TransitionCamera>`, a
+pass-through when no such style is used. Sound: whoosh peaking on the cut (hit
+tier) for zoom/whip/glow/iris/filmburn, the flash's `cut-click` for glitch/blinds;
+`sfx` / `volume` per entry override, `"sfx": false` silences.
+
+## Pointers (`pointers[]`, `src/Pointers.tsx`)
+
+Annotations ON the picture. `x, y` (and `w` of the width, `h` of the height)
+are **fractions 0–1 of the source frame** (`cut.mp4`, same space as
+`track.json`). They go through `cameraAt()` every frame, so they follow the
+hard zooms, push-in and make-room, and they sit inside `<TransitionCamera>`.
+They do not follow the speaker into a `layouts[]` card: keep them out of layout
+windows.
+
+```jsonc
+"pointers": [
+  {"type": "arrow", "start": 1.0, "end": 3.4, "x": 0.765, "y": 0.47, "angle": 150, "label": "o fone"}, // x,y = tip; angle = where it points (0 right, 90 down); w = length (0.26)
+  {"type": "circle",    "start": 3.6,  "end": 6.4,  "x": 0.515, "y": 0.43, "w": 0.52, "h": 0.3},
+  {"type": "underline", "start": 9.2,  "end": 11.4, "x": 0.515, "y": 0.585, "w": 0.26},
+  {"type": "box",       "start": 40.0, "end": 42.4, "x": 0.515, "y": 0.405, "w": 0.5, "h": 0.07},
+  {"type": "highlight", "start": 42.6, "end": 43.9, "x": 0.5, "y": 0.66, "w": 0.5, "h": 0.04}, // marker swipe, under the captions
+  {"type": "check",     "start": 45.0, "end": 46.6, "x": 0.8, "y": 0.3, "label": "certo"},
+  {"type": "cross",     "start": 71.0, "end": 72.6, "x": 0.2, "y": 0.3},
+  {"type": "tap",       "start": 73.2, "end": 74.8, "x": 0.72, "y": 0.62},
+  {"type": "spotlight", "start": 76.0, "end": 79.2, "x": 0.515, "y": 0.43, "w": 0.55}         // h optional (default: circle)
+]
+```
+
+Strokes draw on in 12 frames (decelerating), the arrow nudges 5% once, marks
+land 1.08 → 1; the last 7 frames exit accelerating (strokes erase, spotlight
+opens out). `color` → `captions.accent` → `hook.accent` → `#ff5200`. One quiet
+sound on landing (tick tier for strokes, step for check/cross/tap); `sfx:
+"file.mp3"` or `sfx: false` per pointer.
+
 ## The style (locked defaults encoded in src/)
 
 - **1080×1920**, **30fps when the source is 30fps+** (else 24) — `fps` in
@@ -171,12 +227,12 @@ Rules that make it read as a style and not an accident:
   `cut.mp4` `trimBefore={a}`. Local frame `f-a` plus the offset `a` resolves back
   to global frame `f`, so the split does not replay the beginning or trail the
   base picture by a frame.
-- **`VIDEO_LAG = 1`.** OffthreadVideo draws the source frame at or before
-  `frame/fps`; on an exact frame boundary that resolves one frame late, so the
-  decoded picture changes one composition frame after the index does. Verify per
-  project rather than trusting it: disable the split, render stills either side of
-  a cut, and see which frame the picture actually changes on — the camera zoom
-  (index-driven) steps a frame earlier than the take itself.
+- **`VIDEO_LAG` (src/lag.ts) = 0** on Remotion 4.0.482: the rendered picture changes
+  on the same frame as cut.mp4 (measured 03/12/2026 on 8 cuts with overlays and
+  camera off). Older versions drew the cut one frame late, hence the old value 1.
+  Every cut-bound timing (overlays, transitions, the hard zoom step, caption
+  windows, stage) reads this one constant. Re-measure after a Remotion upgrade:
+  `helpers/video_lag_check.py <edit>/remotion` fails when lag.ts is wrong.
 - **Compare window bounds in FRAMES, not seconds.** Window values are rounded in
   the JSON; an epsilon comparison on seconds lands a frame off (this is what made
   the caption move one frame after the layout).

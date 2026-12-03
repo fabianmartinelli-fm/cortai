@@ -168,10 +168,12 @@ An unchecked box is an explicit NO, not a silence. Copy the picks into
      The n-th value printed (counting from 1) is the difference between frames
      `start+n-1` and `start+n`; the cut is the frame `start+n` of the spike
      (measured: values near 1, one at 17.4 as the 5th line, cut at 165).
-     In the RENDER the same cut lands one frame later — that is the
-     `OffthreadVideo` lag `VIDEO_LAG` exists for. Both numbers together are the
-     proof: cut spike at frame F in cut.mp4, at F+1 in the render, overlay
-     window opening at F+1.
+     In the RENDER the same cut must land on the frame `VIDEO_LAG` (src/lag.ts)
+     says. It is 0 on Remotion 4.0.482 (measured 03/12/2026: render and cut.mp4
+     change on the same frame, 8 of 8 cuts); it used to be 1 on older versions,
+     and an un-remeasured 1 put every cut-bound overlay and the zoom step a frame
+     late. After any Remotion upgrade run `helpers/video_lag_check.py remotion/`:
+     it renders plain frames around three cuts and fails when src/lag.ts is wrong.
    - `pexels_search.py "<query>" --out-dir public/pexels --count 3 --orientation portrait`
 3. **Write `public/edit-data.json`** — the whole edit in one file (schema in
    `assets/shortform/README.md`): durationSec (exact ffprobe of cut.mp4),
@@ -456,8 +458,8 @@ not choose.**
 "transitions": [{"at": 7.0}, {"at": 17.9}, {"at": 36.9}]
 ```
 
-`at` is the cut time **exactly as segments.json states it**. `VIDEO_LAG` lines
-it up with the frame the picture changes on, the same as the split windows.
+`at` is the cut time **exactly as segments.json states it**. `VIDEO_LAG` (src/lag.ts,
+0 on Remotion 4.0.482) lines it up with the frame the picture changes on, the same as the split windows.
 Never index it off its own clock. `beats` is the default and usually right: a
 flash marks a turn in the script (problem → solution → example → CTA), so
 ~5 on a 60s Reel. `all` on a 20+ cut video reads as a strobe; say so if they
@@ -587,6 +589,41 @@ instead of in the middle. Swapping the zoom/focus pair between them breaks both.
 whichever layout is up: 738 for `top` (text on the seam under the art), ~920 for
 `bottom` (text in the gap between chin and seam). Left at the `top` value, the
 headline lands across the speaker's mouth. Render one hook still after switching.
+
+## Transition styles and pointers (`transitions[].style`, `pointers[]`)
+
+Schema and examples: `assets/shortform/README.md`. Both are optional; an
+edit-data without them renders pixel-identical to before.
+
+**Transition styles.** `transitions[].style` (or `transitionStyle.style` for every
+cut): `flash` (default, the old behaviour) · `glow` · `zoom` · `whip` (`dir`) ·
+`glitch` · `blinds` · `iris` (`x`,`y`, default the tracked face) · `filmburn`. Each
+one accelerates into the cut frame and decelerates out of it, 7–14 frames, with its
+own sound timed so the measured peak lands on the cut (`"sfx": false` silences).
+Craft rules:
+- **Where the meaning changes, not on every cut.** One style per beat change
+  (`where: "beats"` cuts), never on the jump cuts inside a take: those already
+  carry `zoomCuts`. Two to five styled cuts in a 60–90 s Reel.
+- **At most two styles per video**, one for the main beat changes and one for the
+  turn. A different style on every cut is the transition-pack look.
+- `whip` and `zoom` move the picture: never on a cut whose next shot opens with a
+  title or a layout card arriving (two movements fighting). `iris` closes on the
+  face: only on `full` shots. `glitch` only for a tech subject or an error beat.
+- Same restriction as the flash: never inside `hook.endSec`, never under a moving
+  graphic.
+
+**Pointers.** `pointers: [{type, start, end, x, y, w?, h?, angle?, label?, color?, sfx?}]`,
+coordinates as FRACTIONS of the source frame (same space as `track.json`), types
+`arrow` (`x`,`y` = tip, `angle` = direction, `label` at the tail) · `circle` · `underline`
+· `box` · `highlight` · `check` · `cross` · `tap` · `spotlight`. They follow the camera
+(hard zooms, push-in, zoom/whip transitions) so they stay on the thing they mark;
+they do NOT follow the speaker into a `layouts[]` card. Strokes draw on decelerating
+in 12 frames and erase accelerating; one quiet sound per landing (tick tier for
+strokes, step tier for check/cross/tap). Use them on a deictic cue ("olha isso",
+"esse aqui", a gesture to something in frame: `watch_video.py --times` finds the
+frame), on a real object or a word on screen. Never on the face, never more than
+one at a time, never as decoration. Measure x/y on a still of the CUT at that time,
+not on the source.
 
 ## Stage — cenário, 3D, infográficos e interface (the director's toolbox)
 
@@ -1255,7 +1292,7 @@ FADE=$(python3 -c "print(f'{$VD-1.5:.3f}')")
 ffmpeg -y -i out/render.mp4 -i ../cut.mp4 -i public/trilha.mp3 \
   -filter_complex "[0:v]lutyuv=y=val+1,format=yuv420p,\
 setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vid];\
-                   [1:a]adelay=33:all=1[v];\
+                   [1:a]anull[v];\
                    [2:a]volume=0.0445,${DUCK},afade=t=in:st=0:d=0.4,afade=t=out:st=$FADE:d=1.5[m];\
                    [v][m]amix=inputs=2:duration=first:normalize=0[mix];\
                    [mix]loudnorm=I=-14:TP=-2:LRA=11[out]" \
@@ -1293,32 +1330,35 @@ The re-mux above exists because Remotion's audio drifts, and on a 95s edit it do
 the flash clicks, and the re-mux throws all of that away — reconstructing ~20 SFX
 by hand from the cue file is guesswork. Correlate first with `helpers/audio_offset.py out/render.mp4 ../cut.mp4` (15s
 windows at the head, middle and tail, a bounded lag search, and a verdict): if the offset is CONSTANT across start/middle/end there is
-no drift, and Remotion's own audio keeps the SFX with the sync intact. Measured on
-a 7.6s edit: +42.7ms at the head, the tail and the whole — constant, and only ~10ms
-from the picture's own +33ms lag. There, `-map 0:a` through the same loudnorm beats
-the re-mux. Say which one you used and why.
+no drift, and Remotion's own audio keeps the SFX with the sync intact. Measured: +42.6ms at the head, middle and tail of a 90s edit, and +42.7ms on a
+7.6s one. That constant is Remotion's audio arriving LATE against its own picture
+(the picture itself has no lag, see VIDEO_LAG), so Remotion's audio is kept only
+after trimming that offset off its head (`atrim=start=$OFF`, recipe below): shipped
+untrimmed it puts the voice 1.3 frames behind the lips. Say which path you used and why.
 
-`adelay=33` is one frame at 30fps: OffthreadVideo draws the source frame one
-composition frame late (the same VIDEO_LAG the overlays compensate for), so the
-picture sits a frame behind cut.mp4's timeline and the voice must follow it.
-`-t "$VD"` keeps the audio from outliving the video. **Verify** by correlating the
-delivered voice against `cut.mp4` at three points — the offset must be CONSTANT
-(≈+33ms). Use 15s windows: short windows lock onto the wrong syllable and report
+No delay on `cut.mp4`'s audio: the render's picture sits on cut.mp4's own
+timeline (VIDEO_LAG 0), so the voice goes in as it is. The old `adelay=33` assumed a
+one-frame picture lag that Remotion 4.0.482 no longer has; it put the voice a frame
+late. `-t "$VD"` keeps the audio from outliving the video. **Verify** with
+`helpers/audio_offset.py ../final.mp4 ../cut.mp4`: the offset must read ≈0 ms
+(±5) at head, middle and tail. Use 15s windows: short windows lock onto the wrong syllable and report
 a drift that is not there. Drop this re-mux ONLY if Phase 2 baked SFX into the
 audio (stacked captions' click/scratch), and then verify sync by hand.
 
 **Remotion audio + soundtrack** (stacked captions / flash SFX kept, offset measured
 constant). Apply the same range fix on the picture as above; the trilha rides under
-Remotion's mix:
+Remotion's mix, with Remotion's own audio lead trimmed (measured, never assumed):
 
 ```bash
+OFF=$(uv run --directory <skill> python helpers/audio_offset.py out/render.mp4 ../cut.mp4 | awk '/^middle/{printf "%.4f", $2/1000}')
 VD=$(ffprobe -v error -select_streams v:0 -show_entries stream=duration -of default=nw=1:nk=1 out/render.mp4)
 FADE=$(python3 -c "print(f'{$VD-1.5:.3f}')")
 ffmpeg -y -i out/render.mp4 -i public/trilha.mp3 \
   -filter_complex "[0:v]lutyuv=y=val+1,format=yuv420p,\
 setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vid];\
+                   [0:a]atrim=start=${OFF},asetpts=PTS-STARTPTS,apad[ra];\
                    [1:a]volume=0.0445,${DUCK},afade=t=in:st=0:d=0.4,afade=t=out:st=$FADE:d=1.5[m];\
-                   [0:a][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-2:LRA=11[out]" \
+                   [ra][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-2:LRA=11[out]" \
   -map "[vid]" -map "[out]" -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p \
   -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \
   -c:a aac -b:a 192k -ar 48000 -t "$VD" -movflags +faststart ../final.mp4
@@ -1337,7 +1377,7 @@ syllable gets cut.
 If the video has no soundtrack, the same shape without input 2:
 
 ```bash
-ffmpeg -y -i out/render.mp4 -i ../cut.mp4 -filter_complex "[1:a]adelay=33:all=1,loudnorm=I=-14:TP=-2:LRA=11[out]" \
+ffmpeg -y -i out/render.mp4 -i ../cut.mp4 -filter_complex "[1:a]loudnorm=I=-14:TP=-2:LRA=11[out]" \
   -map 0:v -map "[out]" -c:v copy -c:a aac -b:a 192k -ar 48000 -t "$VD" -movflags +faststart ../final.mp4
 ```
 

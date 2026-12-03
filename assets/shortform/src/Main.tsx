@@ -31,7 +31,9 @@ import captions from '../public/captions.json';
 import track from '../public/track.json';
 import segData from '../public/segments.json';
 import editData from '../public/edit-data.json';
-import {CustomGraphics} from './CustomGraphics';
+import {CustomGraphics, TransitionCamera} from './CustomGraphics';
+import {VIDEO_LAG} from './lag';
+import {Pointers} from './Pointers';
 import {Stage} from './Stage';
 import {Effects} from './Effects';
 import {StackedCaptions} from './StackedCaptions';
@@ -162,7 +164,7 @@ export const Sfx: React.FC<{src: string; volume?: number}> = ({src, volume = 0.0
 
 // ============ DYNAMIC CAMERA (hard zoom on cuts + push-in + eye tracking) ======
 // 0…1: how far the camera is opened for a stage item (`stage[].makeRoom`,
-// default true). Eases over 8 frames at both ends; +1 = OffthreadVideo lag.
+// default true). Eases over 8 frames at both ends; VIDEO_LAG = OffthreadVideo lag (src/lag.ts).
 type RoomItem = {start: number; end: number; makeRoom?: boolean; enter?: string; component?: string};
 const STAGE_ITEMS = (editData as {stage?: RoomItem[]}).stage ?? [];
 // chest-band cards and the full-screen title card need no headroom: opening the
@@ -180,7 +182,7 @@ const PUSH_ITEMS = STAGE_ITEMS.filter((it) => it.enter === 'zoomThrough');
 function pushFactor(frame: number, fps: number): number {
   let k = 0;
   for (const it of PUSH_ITEMS) {
-    const a = Math.round(it.start * fps) + 1;
+    const a = Math.round(it.start * fps) + VIDEO_LAG;
     const v =
       frame < a + 5
         ? interpolate(frame, [a - 3, a + 5], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic)})
@@ -192,8 +194,8 @@ function pushFactor(frame: number, fps: number): number {
 function roomFactor(frame: number, fps: number): number {
   let r = 0;
   for (const it of ROOM_ITEMS) {
-    const a = Math.round(it.start * fps) + 1;
-    const b = Math.round(it.end * fps) + 1;
+    const a = Math.round(it.start * fps) + VIDEO_LAG;
+    const b = Math.round(it.end * fps) + VIDEO_LAG;
     const v = Math.min(
       interpolate(frame, [a - 8, a], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic)}),
       interpolate(frame, [b - 8, b], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}),
@@ -216,13 +218,11 @@ export function cameraAt(frame: number, width: number, height: number, fps: numb
     // which cut segment is this frame in?
     const segs = segData.segments;
     let idx = 0;
-    // -1: OffthreadVideo draws the source frame at or before frame/fps, which on an
-    // exact boundary lands a frame late. Without this the hard zoom steps one frame
-    // BEFORE the picture cuts (same lag CustomGraphics compensates with VIDEO_LAG).
+    // VIDEO_LAG (src/lag.ts): the hard zoom steps on the frame the picture cuts.
     for (let i = 0; i < segs.length; i++) {
-      if (frame - 1 >= Math.round(segs[i].start * fps)) idx = i;
+      if (frame - VIDEO_LAG >= Math.round(segs[i].start * fps)) idx = i;
     }
-    const segFrom = Math.round(segs[idx].start * fps) + 1;
+    const segFrom = Math.round(segs[idx].start * fps) + VIDEO_LAG;
     const segLen = Math.max(1, Math.round(segs[idx].dur * fps));
     // beats mode: the zoom index is the BLOCK, not the segment — count the beat
     // cuts at or before this segment's start (in frames, like everything here)
@@ -419,11 +419,10 @@ const CaptionShell: React.FC<{fromFrame: number; children: React.ReactNode}> = (
   const local = useCurrentFrame();
   const C = D.captions;
   // Compared in FRAMES, never seconds: window bounds are rounded in the JSON, and
-  // an epsilon comparison there lands a frame off. +1 is the same video lag the
-  // split layout compensates for (see VIDEO_LAG in CustomGraphics).
+  // an epsilon comparison there lands a frame off. VIDEO_LAG: src/lag.ts.
   const f = fromFrame + local;
   const w = (C.windows || []).find(
-    (x) => x.paddingBottom !== undefined && f >= Math.round(x.start * fps) + 1 && f < Math.round(x.end * fps) + 1,
+    (x) => x.paddingBottom !== undefined && f >= Math.round(x.start * fps) + VIDEO_LAG && f < Math.round(x.end * fps) + VIDEO_LAG,
   );
   return (
     <AbsoluteFill
@@ -813,13 +812,19 @@ export const Main: React.FC = () => {
     <AbsoluteFill style={{backgroundColor: 'black'}}>
       {D.soundtrack.enabled ? <Soundtrack /> : null}
       {/* base video + scene backgrounds + 3D/infographic/UI items + person matte */}
-      <Stage />
-      <BehindSubject />
-      {/* effects[]: matte effects, editorial + style groups (Effects.tsx) */}
-      <Effects />
-      <Inserts />
-      {VIGNETTE ? <Vignette /> : null}
-      <CustomGraphics />
+      {/* TransitionCamera: styled cut transitions that move the picture (zoom,
+          whip, glitch, glow, filmburn); a pass-through when there are none */}
+      <TransitionCamera>
+        <Stage />
+        <BehindSubject />
+        {/* effects[]: matte effects, editorial + style groups (Effects.tsx) */}
+        <Effects />
+        <Inserts />
+        {VIGNETTE ? <Vignette /> : null}
+        {/* pointers[]: annotations in source space, following the camera (Pointers.tsx) */}
+        <Pointers />
+        <CustomGraphics />
+      </TransitionCamera>
       {D.hook.enabled ? <HookIntro /> : null}
       {D.captions.enabled
         ? D.captions.style === 'stacked'

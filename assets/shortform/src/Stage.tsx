@@ -28,6 +28,7 @@
  * it into a local frame, VIDEO_LAG included.
  */
 import React from 'react';
+import {VIDEO_LAG} from './lag';
 import {AbsoluteFill, Img, OffthreadVideo, Sequence, staticFile, interpolate, Easing, useCurrentFrame, useVideoConfig} from 'remotion';
 import editData from '../public/edit-data.json';
 import {DynamicVideo, cameraAt, Sfx} from './Main';
@@ -41,7 +42,7 @@ import type {LoopSpec} from './loops';
 
 // OffthreadVideo draws the cut one composition frame late (see CustomGraphics
 // VIDEO_LAG). Stage timings follow the picture, so they carry the same lag.
-const LAG = 1;
+const LAG = VIDEO_LAG;
 
 export type Region = {x: number; y: number; w: number; h: number};
 

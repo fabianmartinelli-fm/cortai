@@ -36,3 +36,15 @@ guarda só a lista (`library/seed_brands.json`), nunca os arquivos. Cada logo é
 marca registrada do respectivo dono. Use apenas para identificar a empresa de
 que o vídeo fala, sem alterar a marca e sem sugerir parceria ou endosso. A
 licença e a página de origem de cada arquivo ficam em `library/logos/index.json`.
+
+## editonny
+
+Várias ferramentas desta versão vêm de ideias e métodos do
+[editonny](https://github.com/soumatheusgomes/editonny), de Matheus Gomes,
+licença MIT, todas reescritas para o Cortaí: redução de ruído com perfil das pausas
+(`helpers/denoise_audio.py`), auditoria de fala (`helpers/audit_speech.py`), medição
+de vídeo de referência (`helpers/measure_reference.py`), encurtar pausas no corte
+pronto (`helpers/tighten_cut.py`), sincronização de câmeras e microfone
+(`helpers/sync_sources.py`), guarda de arquivo só no iCloud
+(`helpers/icloud_guard.py`) e a lista de estilos de transição e marcadores do
+template (`assets/shortform/src/Pointers.tsx` e `CustomGraphics.tsx`).

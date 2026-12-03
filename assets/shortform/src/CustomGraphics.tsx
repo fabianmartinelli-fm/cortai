@@ -11,6 +11,7 @@
  * Timings: get the payoff word's timestamp from the cut transcript and land
  * the animation on it. Keep 0.5–2s per accent; whoosh on entry, pop on shapes.
  */
+import {VIDEO_LAG} from './lag';
 import {
   AbsoluteFill,
   Sequence,
@@ -35,6 +36,7 @@ import {LoopCanvas} from './loops';
 import type {Scene} from './Stage';
 import editData from '../public/edit-data.json';
 import personData from '../public/person_box.json';
+import trackData from '../public/track.json';
 
 const {fontFamily} = loadFont('normal', {weights: ['400', '600', '900']});
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -98,6 +100,10 @@ type CutFlash = {
   at: number; intensity?: number; sfx?: string; volume?: number; kind?: 'beam' | 'white' | 'zoom' | 'glitch' | 'mask';
   // kind "mask" only (see MASK REVEAL below)
   shape?: 'silhouette' | 'circle' | 'diagonal'; frames?: number; bg?: Scene['bg'];
+  // CUT TRANSITIONS (below CUT FLASH): `style` picks the look; absent or "flash"
+  // keeps the `kind` flash above. dir: whip direction. x/y: iris/zoom centre as
+  // SOURCE fractions (default: the tracked face).
+  style?: TStyle; dir?: 'left' | 'right' | 'up' | 'down'; x?: number; y?: number;
 };
 
 export const CustomGraphics: React.FC = () => {
@@ -112,7 +118,7 @@ export const CustomGraphics: React.FC = () => {
     world?: unknown;
   };
   const splits = d.splitInserts ?? [];
-  const flashes = (d.transitions ?? []).filter((t) => t.kind !== 'mask');
+  const flashes = (d.transitions ?? []).filter((t) => t.kind !== 'mask' && styleOf(t) === 'flash');
   const masks = (d.transitions ?? []).filter((t) => t.kind === 'mask');
   return (
     <>
@@ -130,6 +136,7 @@ export const CustomGraphics: React.FC = () => {
         <MaskReveal key={`mr${i}`} t={t} />
       ))}
       {flashes.length ? <CutFlashes items={flashes} /> : null}
+      {STYLED.length ? <CutTransitions /> : null}
     </>
   );
 };
@@ -358,6 +365,284 @@ const CutFlashes: React.FC<{items: CutFlash[]}> = ({items}) => {
   );
 };
 
+// ============ CUT TRANSITIONS (styles) =========================================
+// `style` on a transitions[] entry, or on `transitionStyle` for the whole video:
+//   flash    (default) the CUT FLASH above, driven by `kind`
+//   glow     light bloom: the picture over-exposes into the cut and settles
+//   zoom     punch-through: the outgoing shot pushes in fast (blurred) and the
+//            incoming one lands from 1.08 to 1, both centred on the face
+//   whip     directional smear: picture slides + motion-blurs along `dir`
+//            (left default) and the incoming shot arrives from the other side
+//   glitch   2-4 frames of RGB split + horizontal slice offsets on the picture
+//   blinds   8 dark bars close down over the outgoing shot and keep travelling
+//            down to open on the incoming one
+//   iris     a circle closes on the face, the cut happens inside it, it opens
+//   filmburn a warm light leak sweeps across the cut
+// Same strength table as the flash (window 7/10/14 frames). Every style PEAKS ON
+// the cut frame c = round(at·fps) + VIDEO_LAG: the outgoing half accelerates into
+// it (LEAVE), the incoming half decelerates out of it (LAND). zoom/whip/glitch/
+// glow/filmburn act on the picture itself through <TransitionCamera> (Main wraps
+// the picture layers in it); the overlays live here. One sound each: a whoosh
+// whose peak sits on c (zoom, whip, glow, iris, filmburn) at the hit tier, or the
+// flash's cut-click (glitch, blinds); `sfx` / `volume` per entry override it.
+type TStyle = 'flash' | 'glow' | 'zoom' | 'whip' | 'glitch' | 'blinds' | 'iris' | 'filmburn';
+const TSTYLE = (editData as {transitionStyle?: FlashStyle & {style?: TStyle}}).transitionStyle ?? {};
+function styleOf(t: CutFlash): TStyle {
+  return t.style ?? TSTYLE.style ?? 'flash';
+}
+const STYLED: CutFlash[] = ((editData as {transitions?: CutFlash[]}).transitions ?? []).filter(
+  (t) => t.kind !== 'mask' && styleOf(t) !== 'flash',
+);
+const PICTURE_STYLES = new Set<TStyle>(['zoom', 'whip', 'glitch', 'glow', 'filmburn']);
+const WHOOSH: Partial<Record<TStyle, string>> = {
+  zoom: 'whoosh.mp3', whip: 'swoosh-fast.mp3', glow: 'swoosh-soft.mp3', iris: 'swoosh-soft.mp3', filmburn: 'swoosh-soft.mp3',
+};
+// ms from the file's start to its peak (measured): the sound starts that early
+const SFX_PEAK_MS: Record<string, number> = {'whoosh.mp3': 270, 'swoosh-fast.mp3': 0, 'swoosh-soft.mp3': 20};
+
+type TWin = {it: CutFlash; s: TStyle; c: number; t0: number; lead: number; len: number; k: number};
+function tWindow(it: CutFlash, fps: number): TWin {
+  const S = FLASH_STRENGTH[TSTYLE.strength ?? 'media'] ?? FLASH_STRENGTH.media;
+  const s = styleOf(it);
+  const c = Math.round(it.at * fps) + VIDEO_LAG;
+  let len: number = S.len;
+  let lead: number = S.lead;
+  if (s === 'glitch') { len = Math.min(4, S.len - 3); lead = 2; } // c-2 … c+1
+  else if (s === 'blinds' || s === 'iris') lead = Math.round(len * 0.45);
+  else if (s === 'zoom' || s === 'whip') lead = Math.max(3, lead);
+  return {it, s, c, t0: c - lead, lead, len, k: (it.intensity ?? 1) * S.k};
+}
+function activeT(items: CutFlash[], frame: number, fps: number): TWin | null {
+  for (const it of items) {
+    const w = tWindow(it, fps);
+    if (frame >= w.t0 && frame < w.t0 + w.len) return w;
+  }
+  return null;
+}
+// 0 → 1 accelerating up to the cut (1 ON c), then 1 → 0 decelerating after it
+function tEnv(w: TWin, frame: number): number {
+  if (frame < w.c) return LEAVE(clamp((frame - w.t0 + 1) / (w.lead + 1), 0, 1));
+  return 1 - LAND(clamp((frame - w.c) / Math.max(1, w.len - w.lead), 0, 1));
+}
+// the face (or the entry's x/y) in FRAME pixels at this frame
+function focusAt(it: CutFlash, frame: number, width: number, height: number, fps: number): [number, number] {
+  const pts = trackData.points as [number, number][];
+  const [fx0, fy0] = it.x !== undefined && it.y !== undefined ? [it.x, it.y] : pts[Math.min(frame, pts.length - 1)] ?? [0.5, 0.4];
+  const {S, tx, ty} = cameraAt(frame, width, height, fps);
+  return [tx + fx0 * width * S, ty + fy0 * height * S];
+}
+const hash01 = (n: number) => Math.abs((Math.sin(n * 12.9898) * 43758.5453) % 1);
+
+// Wraps the picture layers (Main). Renders its children untouched unless a styled
+// transition that moves the picture exists — old edit-data render the same DOM.
+const PIC_ITEMS = STYLED.filter((t) => PICTURE_STYLES.has(styleOf(t)));
+export const TransitionCamera: React.FC<{children: React.ReactNode}> = ({children}) => {
+  const frame = useCurrentFrame();
+  const {fps, width, height} = useVideoConfig();
+  if (!PIC_ITEMS.length) return <>{children}</>;
+  const w = activeT(PIC_ITEMS, frame, fps);
+  let transform = 'none';
+  let origin = '50% 50%';
+  let filter = 'none';
+  let blurXY = '0 0';
+  let glitch: {dx: number; sc: number; bands: string} | null = null;
+  if (w) {
+    const e = tEnv(w, frame);
+    const pre = frame < w.c;
+    if (w.s === 'zoom') {
+      const [fx0, fy0] = focusAt(w.it, frame, width, height, fps);
+      origin = `${fx0.toFixed(1)}px ${fy0.toFixed(1)}px`;
+      // outgoing pushes in to 1.22 accelerating; incoming lands 1.08 → 1
+      const sc = pre ? 1 + 0.22 * w.k * e : 1 + 0.08 * e;
+      transform = `scale(${sc.toFixed(4)})`;
+      const bl = pre ? 7 * w.k * e : 5 * w.k * (1 - LAND(clamp((frame - w.c) / 3, 0, 1)));
+      if (bl > 0.05) filter = `blur(${bl.toFixed(2)}px)`;
+    } else if (w.s === 'whip') {
+      const dir = w.it.dir ?? 'left';
+      const [ux, uy] = {left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1]}[dir];
+      // outgoing leaves along dir; incoming arrives from the opposite side, same travel
+      const off = (pre ? 1 : -1) * 70 * w.k * e;
+      const sc = 1 + 0.13 * e; // covers the slide so no edge shows
+      transform = `translate(${(ux * off).toFixed(1)}px, ${(uy * off).toFixed(1)}px) scale(${sc.toFixed(4)})`;
+      const sm = 46 * w.k * e;
+      blurXY = `${(Math.abs(ux) * sm).toFixed(1)} ${(Math.abs(uy) * sm).toFixed(1)}`;
+      if (sm > 0.3) filter = 'url(#cg-whip)';
+    } else if (w.s === 'glitch') {
+      const amp = [0.6, 1, 0.85, 0.4][clamp(frame - w.t0, 0, 3)] * w.k;
+      const rows: string[] = [];
+      let y = 0;
+      for (let i = 0; y < height; i++) {
+        const r = hash01(frame * 31 + i * 7.13);
+        const hgt = 18 + Math.round(hash01(frame * 17 + i * 3.7) * 150);
+        // mostly still rows (128 = no offset), a few torn hard left/right
+        const v = r > 0.62 ? Math.round(128 + (hash01(i * 5.1 + frame) - 0.5) * 250) : 128;
+        rows.push(`<rect x='0' y='${y}' width='${width}' height='${hgt}' fill='rgb(${v},128,0)'/>`);
+        y += hgt;
+      }
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}'>${rows.join('')}</svg>`;
+      glitch = {dx: 16 * amp, sc: 120 * amp, bands: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`};
+      filter = 'url(#cg-glitch)';
+    } else if (w.s === 'glow') {
+      filter = `brightness(${(1 + 0.75 * w.k * e).toFixed(3)}) contrast(${(1 - 0.18 * e).toFixed(3)}) saturate(${(1 - 0.2 * e).toFixed(3)})`;
+    } else if (w.s === 'filmburn') {
+      filter = `brightness(${(1 + 0.35 * w.k * e).toFixed(3)}) sepia(${(0.3 * e).toFixed(3)}) saturate(${(1 + 0.35 * e).toFixed(3)})`;
+    }
+  }
+  return (
+    <>
+      <svg width={0} height={0} style={{position: 'absolute'}}>
+        <defs>
+          <filter id="cg-whip" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+            <feGaussianBlur stdDeviation={blurXY} edgeMode="duplicate" />
+          </filter>
+          {glitch ? (
+            <filter id="cg-glitch" x="0" y="0" width="100%" height="100%" filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+              <feImage href={glitch.bands} x={0} y={0} width={width} height={height} preserveAspectRatio="none" result="map" />
+              <feDisplacementMap in="SourceGraphic" in2="map" scale={glitch.sc} xChannelSelector="R" yChannelSelector="G" result="d" />
+              <feColorMatrix in="d" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r" />
+              <feOffset in="r" dx={glitch.dx} result="ro" />
+              <feColorMatrix in="d" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g" />
+              <feColorMatrix in="d" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b" />
+              <feOffset in="b" dx={-glitch.dx} result="bo" />
+              <feBlend in="ro" in2="g" mode="screen" result="rg" />
+              <feBlend in="rg" in2="bo" mode="screen" />
+            </filter>
+          ) : null}
+        </defs>
+      </svg>
+      <AbsoluteFill style={{transform, transformOrigin: origin, filter}}>{children}</AbsoluteFill>
+    </>
+  );
+};
+
+// overlays + sounds of the styled transitions
+const CutTransitions: React.FC = () => {
+  const frame = useCurrentFrame();
+  const {fps, width, height} = useVideoConfig();
+  const w = activeT(STYLED, frame, fps);
+  let body: React.ReactNode = null;
+  if (w) {
+    const e = tEnv(w, frame);
+    const pre = frame < w.c;
+    if (w.s === 'glow') {
+      const [gx, gy] = focusAt(w.it, frame, width, height, fps);
+      body = (
+        <AbsoluteFill
+          style={{
+            background: `radial-gradient(circle at ${gx.toFixed(0)}px ${gy.toFixed(0)}px, rgba(255,251,242,0.95) 0%, rgba(255,240,222,0.55) 30%, rgba(255,236,214,0) 72%)`,
+            opacity: 0.7 * w.k * e,
+            mixBlendMode: 'screen',
+          }}
+        />
+      );
+    } else if (w.s === 'filmburn') {
+      // the leak enters from one side (picked per cut, stable) and keeps drifting
+      const side = hash01(w.c) > 0.5 ? 1 : -1;
+      const p = clamp((frame - w.t0) / Math.max(1, w.len - 1), 0, 1);
+      const cx = width * (0.5 - side * (0.62 - 0.5 * LAND(p)));
+      const L = (x: number, y: number, r: number, col: string) =>
+        `radial-gradient(${r}px ${r * 1.35}px at ${x.toFixed(0)}px ${y.toFixed(0)}px, ${col}, rgba(255,60,0,0) 100%)`;
+      body = (
+        <AbsoluteFill
+          style={{
+            background: [
+              L(cx, height * 0.42, width * 0.42, 'rgba(255,246,220,0.95)'),
+              L(cx + side * width * 0.18, height * 0.62, width * 0.7, 'rgba(255,128,40,0.85)'),
+              L(cx - side * width * 0.1, height * 0.2, width * 0.8, 'rgba(255,48,20,0.6)'),
+            ].join(','),
+            opacity: w.k * e,
+            mixBlendMode: 'screen',
+          }}
+        />
+      );
+    } else if (w.s === 'whip') {
+      // a few soft light streaks riding the smear, same direction
+      const dir = w.it.dir ?? 'left';
+      const horiz = dir === 'left' || dir === 'right';
+      const sgn = dir === 'left' || dir === 'up' ? -1 : 1;
+      const p = clamp((frame - w.t0) / Math.max(1, w.len - 1), 0, 1);
+      const travel = (horiz ? width : height) * 1.6 * (p - 0.5) * sgn;
+      body = (
+        <AbsoluteFill style={{overflow: 'hidden', opacity: 0.45 * w.k * e, mixBlendMode: 'screen'}}>
+          {[0.18, 0.47, 0.71].map((q, i) => (
+            <div
+              key={i}
+              style={{
+                position: 'absolute',
+                left: horiz ? -width * 0.2 : q * width,
+                top: horiz ? q * height : -height * 0.2,
+                width: horiz ? width * 1.4 : 14 + i * 10,
+                height: horiz ? 14 + i * 10 : height * 1.4,
+                transform: horiz ? `translateX(${(travel * (0.7 + i * 0.2)).toFixed(0)}px)` : `translateY(${(travel * (0.7 + i * 0.2)).toFixed(0)}px)`,
+                background: `linear-gradient(${horiz ? 90 : 180}deg, rgba(255,255,255,0), rgba(255,255,255,0.9) 50%, rgba(255,255,255,0))`,
+                filter: 'blur(6px)',
+              }}
+            />
+          ))}
+        </AbsoluteFill>
+      );
+    } else if (w.s === 'blinds') {
+      // closed exactly on c; each bar's leading edge carries a thin accent line
+      const n = 8;
+      const h = height / n;
+      const after = Math.max(1, w.len - w.lead - 1);
+      body = (
+        <AbsoluteFill>
+          {Array.from({length: n}, (_, i) => {
+            const lag = (0.35 * i) / (n - 1);
+            const pc = clamp(((frame - w.t0) / w.lead) * 1.35 - lag, 0, 1);
+            const po = clamp(((frame - w.c) / after) * 1.35 - lag, 0, 1);
+            const top = i * h + (pre ? 0 : h * LAND(po));
+            const bot = i * h + (pre ? h * LEAVE(pc) : h);
+            if (bot - top < 0.5) return null;
+            const moving = pre ? pc < 1 : po > 0;
+            return (
+              <div key={i} style={{position: 'absolute', left: 0, width, top, height: bot - top + 1, background: '#0a0a0c'}}>
+                {moving ? (
+                  <div style={{position: 'absolute', left: 0, right: 0, height: 4, [pre ? 'bottom' : 'top']: 0, background: ACC}} />
+                ) : null}
+              </div>
+            );
+          })}
+        </AbsoluteFill>
+      );
+    } else if (w.s === 'iris') {
+      const [ix, iy] = focusAt(w.it, frame, width, height, fps);
+      const rMax = Math.hypot(width, height);
+      const rMin = width * 0.25;
+      // radius moves in log space so every frame of the close reads as a step
+      // (linear px spends the close off-screen, then jumps)
+      const q = pre
+        ? Easing.in(Easing.quad)(clamp((frame - w.t0 + 1) / (w.lead + 1), 0, 1))
+        : 1 - LAND(clamp((frame - w.c) / Math.max(1, w.len - w.lead), 0, 1));
+      const r = rMax * (rMin / rMax) ** q;
+      body = (
+        <AbsoluteFill
+          style={{
+            background: `radial-gradient(circle ${r.toFixed(1)}px at ${ix.toFixed(1)}px ${iy.toFixed(1)}px, rgba(0,0,0,0) 0, rgba(0,0,0,0) ${(r - 6).toFixed(1)}px, ${accA(0.95)} ${(r - 5).toFixed(1)}px, ${accA(0.95)} ${(r - 1).toFixed(1)}px, #060607 ${r.toFixed(1)}px)`,
+          }}
+        />
+      );
+    }
+  }
+  return (
+    <AbsoluteFill style={{pointerEvents: 'none'}}>
+      {body}
+      {STYLED.map((it, i) => {
+        const tw = tWindow(it, fps);
+        const src = it.sfx ?? WHOOSH[tw.s] ?? 'cut-click.mp3';
+        const leadF = Math.round(((SFX_PEAK_MS[src] ?? 0) / 1000) * fps);
+        const vol = it.volume ?? (src === 'cut-click.mp3' ? 0.9 : sfxVolume(src, 'hit'));
+        return (
+          <Sequence key={i} from={Math.max(0, tw.c - leadF)} durationInFrames={Math.round(fps * 0.7)} layout="none">
+            <Sfx src={src} volume={vol} />
+          </Sequence>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
+
 // ============ MASK REVEAL =====================================================
 // A new scene background opens BEHIND the speaker, starting ON the cut:
 // `transitions: [{at, kind: "mask", shape?, frames?, bg?}]`.
@@ -571,13 +856,7 @@ const SplitFrame: React.FC<{
   );
 };
 
-// OffthreadVideo draws the source frame at or before frame/fps; on an exact frame
-// boundary that lands one frame LATE, so the decoded picture changes one
-// composition frame after the index says it should. Measured, not guessed: with
-// the split disabled, the camera zoom (index-driven) steps at frame 350 while the
-// take itself changes at 351. Delay the layout by the same frame or the split
-// visibly precedes the cut.
-export const VIDEO_LAG = 1;
+export {VIDEO_LAG};
 
 export const SplitScreen: React.FC<{items: SplitInsert[]}> = ({items}) => {
   const frame = useCurrentFrame();
@@ -662,7 +941,7 @@ const SFX_PEAK: Record<string, number> = {
   'swoosh-soft.mp3': -3.0, 'swoosh-fast.mp3': -3.0, 'whoosh.mp3': -2.3,
 };
 const SFX_LEVEL = {tick: -21, step: -18, hit: -13} as const;
-const sfxVolume = (src: string, level: keyof typeof SFX_LEVEL) =>
+export const sfxVolume = (src: string, level: keyof typeof SFX_LEVEL) =>
   10 ** ((-3 + SFX_LEVEL[level] - (SFX_PEAK[src] ?? -3)) / 20);
 const Pop: React.FC<{at: number; src?: string; level?: keyof typeof SFX_LEVEL}> = ({at, src = 'pop.mp3', level}) => (
   <Sequence from={Math.max(0, at)} layout="none">

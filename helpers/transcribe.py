@@ -274,6 +274,9 @@ def transcribe_one(
         return out_path
 
     memory_preflight()
+    # An iCloud-only placeholder makes ffprobe/ffmpeg hang silently for minutes: bring it down first.
+    from icloud_guard import ensure_local
+    ensure_local([video])
     duration = _probe_duration(video)
     if verbose:
         print(f"  extracting audio from {video.name} "

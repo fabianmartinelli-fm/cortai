@@ -89,7 +89,14 @@ about waiting for the user, this file wins; about craft, they win.
      downward (reading) gaze could not be moved because the lower lid already
      cuts the iris: state it in the delivery, do not promise eye contact the
      warp could not give.
-2. EDL, render, `verify_cut.py` (steps 6–7). Flags are fixed inside the 3-loop
+   - **Noise, last of the source steps.** `denoise_audio.py <file the EDL will
+     cut> --edit-dir <edit>`; on `light` or `strong`, `--apply` and cut
+     `clean/<name>.mp4`. Report the measured reduction in the delivery lines,
+     and any `clipping: definite` with its times: the editor cannot repair it
+     or hear it.
+2. EDL, render, `verify_cut.py`, then `audit_speech.py <edit>` (steps 6–7).
+   A hidden-speech finding is a cut error: fix the EDL and re-render before
+   Phase 2, inside the same 3-loop cap. Flags are fixed inside the 3-loop
    cap that step already has. **The last range of the video ends at its last
    word's end + 250 ms**, never the up-to-500 ms breath Hard Rule 5 allows at a
    beat change: there is no next beat, and `verify_cut.py` reads a trailing
@@ -343,7 +350,10 @@ that also carries a flash already has its click. Because these sounds live in
 Remotion's audio, deliver with Remotion's track when its offset against
 `cut.mp4` measures constant: `helpers/audio_offset.py out/render.mp4
 ../cut.mp4` prints the offset at the head, middle and tail and the verdict
-(shortform.md → "Keeping Remotion's audio"). A
+(shortform.md → "Keeping Remotion's audio"). That constant (+42.6 ms measured)
+is Remotion's audio arriving late against its own picture: trim it off the head
+(`atrim=start=$OFF`, the recipe there) and re-check the delivered file reads ≈0 ms
+against `cut.mp4`. Shipped untrimmed, the voice trails the lips by 1.3 frames. A
 video with no graphic, no `world` and no stacked caption has nothing of its own
 in that track: use the default mux (voice from `cut.mp4`).
 

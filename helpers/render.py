@@ -95,6 +95,46 @@ def resolve_path(maybe_path: str, base: Path) -> Path:
     return (base / p).resolve()
 
 
+def load_sync(edl: dict, edit_dir: Path) -> dict[str, tuple[float, float]]:
+    """{source key: (offset_s, scale)} from synchronization.json (helpers/sync_sources.py).
+
+    Convention: time_in_that_source = offset_s + scale * time_in_the_primary.
+    Path: EDL "sync", else <edit>/synchronization.json when it exists, else {}."""
+    f = edl.get("sync")
+    path = resolve_path(f, edit_dir) if f else edit_dir / "synchronization.json"
+    if not path.exists():
+        if f:
+            sys.exit(f'edl "sync": {path} não existe — rode helpers/sync_sources.py')
+        return {}
+    srcs = json.loads(path.read_text()).get("sources", {})
+    return {k: (float(v.get("offset_s", 0.0)), float(v.get("scale", 1.0))) for k, v in srcs.items()}
+
+
+def audio_map(r: dict, sync: dict[str, tuple[float, float]]) -> tuple[str, float, float] | None:
+    """Where a range's SOUND comes from, when it is not its own picture source.
+
+    Range keys (both optional, additive): "audio_source" (a key of `sources`) and
+    "audio_offset_s" (manual trim added to the synced time). Returns
+    (audio source key, offset, scale) with  t_audio = offset + scale * t_picture,
+    composed through the primary:  t_audio = oa + sa * (t_pic - op) / sp.
+    None = ordinary range, audio from its own source untouched."""
+    pk = r["source"]
+    ak = r.get("audio_source") or pk
+    extra = float(r.get("audio_offset_s", 0.0) or 0.0)
+    if ak == pk and not extra:
+        return None
+    if ak == pk:
+        return ak, extra, 1.0
+    if pk not in sync or ak not in sync:
+        if not sync and extra:
+            return ak, extra, 1.0   # no measurement: only the manual offset
+        sys.exit(f'range {pk}→áudio {ak}: falta {ak if pk in sync else pk} em synchronization.json '
+                 f'(rode helpers/sync_sources.py com as duas fontes)')
+    (op, sp), (oa, sa) = sync[pk], sync[ak]
+    sc = sa / sp
+    return ak, oa - sc * op + extra, sc
+
+
 # -------- HDR → SDR tone mapping (HLG / PQ sources) --------------------------
 #
 # iPhone defaults to HLG HDR in Rec.2020 (and many mirrorless cameras ship PQ).
@@ -301,6 +341,7 @@ def extract_segment(
     streams: str = "av",
     crop_x: float = 0.5,
     crop_y: float = 0.5,
+    audio_from: tuple[Path, float, float] | None = None,
 ) -> None:
     """Extract a cut range as its own MP4 with grade + 30ms audio fades baked in.
 
@@ -309,6 +350,12 @@ def extract_segment(
     J-cut assembly, where a take's picture and its sound come from DIFFERENT
     ranges — trimming an already-extracted segment instead would leave the 30ms
     fade stranded mid-audio and turn the new end into a hard chop.
+
+    `audio_from=(file, start, rate)` takes the SOUND from another recording (external
+    mic, other camera): `start` is the time in that file, `rate` the source seconds
+    consumed per output second (the sync scale; fixed with atempo). A negative
+    `start` (that recording began later) leads with silence. With streams="a" the
+    `source` argument is ignored for sound.
 
     `-ss` before `-i` for fast accurate seeking. Scale to 1080p from 4K.
     Portrait sources (height > width) are scaled by height to preserve orientation.
@@ -384,12 +431,22 @@ def extract_segment(
         # compressão do que o padrão de Reel 1080p (o corte ainda passa pelo Remotion e pelo mux).
         preset, crf = os.environ.get("CORTAI_PRESET", "fast"), os.environ.get("CORTAI_CRF", "20")
 
-    cmd = [
-        "ffmpeg", "-y",
-        "-ss", f"{seg_start:.6f}",
-        "-i", str(source),
-        "-t", f"{duration:.6f}",
-    ]
+    a_path, a_start, a_rate = audio_from or (source, seg_start, 1.0)
+    a_pad = max(0.0, -a_start) / a_rate
+    a_start = max(0.0, a_start)
+    if audio_from and a_pad:
+        af = f"aresample=48000,adelay={round(a_pad * 48000)}S:all=1," + af
+    if audio_from and abs(a_rate - 1.0) > 1e-7:
+        af = f"atempo={a_rate:.9f}," + af
+
+    if streams == "a":
+        cmd = ["ffmpeg", "-y", "-ss", f"{a_start:.6f}", "-i", str(a_path)]
+    else:
+        cmd = ["ffmpeg", "-y", "-ss", f"{seg_start:.6f}", "-i", str(source)]
+        if audio_from and streams == "av":
+            cmd += ["-ss", f"{a_start:.6f}", "-i", str(a_path),
+                    "-map", "0:v:0", "-map", "1:a:0"]
+    cmd += ["-t", f"{duration:.6f}"]
     if streams != "a":
         out_fps = source_fps(source) if keep_resolution else float(shortform_target_fps(source))
         if out_fps:
@@ -490,6 +547,7 @@ def extract_all_segments(
 
     ranges = edl["ranges"]
     sources = edl["sources"]
+    sync = load_sync(edl, edit_dir)
 
     # mirror of the J-cut path — see the note there on why ALL of them go
     for stale in list(clips_dir.glob("seg_*.mp4")) + list(clips_dir.glob("seg_*.wav")):
@@ -520,10 +578,17 @@ def extract_all_segments(
         grade_note = f"  grade: {seg_filter or '(none)'}" if is_auto else ""
         gain_note = f"  gain: {gain_db:+.1f}dB" if abs(gain_db) > 0.05 else ""
         print(f"  [{i:02d}] {src_name}  {start:7.2f}-{end:7.2f}  ({duration:5.2f}s)  {note}{grade_note}{gain_note}", flush=True)
+        am = audio_map(r, sync)
+        audio_from = None
+        if am:
+            ak, off, sc = am
+            audio_from = (resolve_path(sources[ak], edit_dir), off + sc * start, sc)
+            print(f"       áudio de {ak}  {audio_from[1]:.3f}s  (offset {off:+.4f}, scale {sc:.7f})")
         extract_segment(
             src_path, start, duration, seg_filter, out_path,
             preview=preview, draft=draft, keep_resolution=keep_resolution,
             gain_db=gain_db, crop_x=r.get("crop_x", 0.5), crop_y=r.get("crop_y", 0.5),
+            audio_from=audio_from,
         )
         return out_path
 
@@ -644,6 +709,7 @@ def plan_jcut(edl: dict, edit_dir: Path, cfg: dict) -> list[dict]:
     lead = cfg["lead_frames"] / fps
     ranges = edl["ranges"]
     sources = edl["sources"]
+    sync = load_sync(edl, edit_dir)
     n = len(ranges)
 
     # Offsets are accumulated in WHOLE FRAMES, not seconds: the picture is a concat
@@ -654,8 +720,14 @@ def plan_jcut(edl: dict, edit_dir: Path, cfg: dict) -> list[dict]:
         src = resolve_path(sources[r["source"]], edit_dir)
         start, end = float(r["start"]), float(r["end"])
 
+        # sound from another recording? then the silence is measured THERE, in its time
+        am = audio_map(r, sync)
+        a_src, a_map = (resolve_path(sources[am[0]], edit_dir), am) if am else (src, None)
+        a_t0 = a_map[1] + a_map[2] * start if a_map else start
         tail = 0.0
-        avail = trailing_silence(src, start, end, TRAIL_SILENCE_DB) if i < n - 1 else None
+        avail = (trailing_silence(a_src, a_t0, a_t0 + (a_map[2] if a_map else 1.0) * (end - start),
+                                  TRAIL_SILENCE_DB)
+                 if i < n - 1 and a_t0 >= 0 else None)
         if avail is not None and cfg["tail_trim_frames"]:
             budget = max(0.0, avail - JCUT_MIN_TRAIL)  # never trim into the word's decay
             usable_frames = min(cfg["tail_trim_frames"], int(budget * fps))
@@ -667,7 +739,7 @@ def plan_jcut(edl: dict, edit_dir: Path, cfg: dict) -> list[dict]:
         v_frames = round((v_out - v_in) * fps)
         a_frames = round((a_out - a_in) * fps)
         plan.append({
-            "i": i, "src": src, "range": r,
+            "i": i, "src": src, "range": r, "a_src": a_src, "a_map": a_map,
             "a_in": a_in, "a_out": a_out, "a_off": a_cum / fps,
             "v_in": v_in, "v_out": v_out, "v_off": v_cum / fps,
             "v_frames": v_frames, "v_start_frame": v_cum,
@@ -774,10 +846,12 @@ def extract_and_assemble_jcut(
                         vpath, preview=preview, draft=draft,
                         keep_resolution=keep_resolution, streams="v",
                         crop_x=r.get("crop_x", 0.5), crop_y=r.get("crop_y", 0.5))
+        am = p["a_map"]
         extract_segment(p["src"], p["a_in"], p["a_out"] - p["a_in"], "",
                         apath, preview=preview, draft=draft,
                         keep_resolution=keep_resolution, gain_db=gain_db,
-                        streams="a")
+                        streams="a",
+                        audio_from=((p["a_src"], am[1] + am[2] * p["a_in"], am[2]) if am else None))
         p["video_path"], p["audio_path"] = vpath, apath
 
         tail_note = ""
@@ -789,7 +863,9 @@ def extract_and_assemble_jcut(
         gain_note = f"  gain: {gain_db:+.1f}dB" if abs(gain_db) > 0.05 else ""
         print(f"  [{i:02d}] {r['source']}  v {p['v_in']:7.2f}-{p['v_out']:7.2f}"
               f"  a {p['a_in']:7.2f}-{p['a_out']:7.2f}"
-              f"  {r.get('beat') or ''}{tail_note}{gain_note}", flush=True)
+              f"  {r.get('beat') or ''}{tail_note}{gain_note}"
+              + (f"  áudio de {am[0]} (offset {am[1]:+.4f}, scale {am[2]:.7f})" if am else ""),
+              flush=True)
         return p
 
     if jobs == 1 or len(plan) == 1:
