@@ -90,7 +90,7 @@ Abra o agente **dentro da pasta onde estão os seus vídeos** e use, nesta ordem
 2. **`/cortai` + os seus vídeos** na mesma mensagem: arraste os arquivos, cole os caminhos, indique a pasta ou mande um link. Pode ser um take só ou todos os que você gravou, na ordem da história.
 3. O Cortaí edita sozinho e entrega o `final.mp4` e o texto da postagem. No fim ele diz o que escolheu, o que mediu e o que não conseguiu conferir.
 
-Quer só testar? `/cortai demo` faz um teste rápido do corte com um clipe seu de 30 a 60 segundos.
+Quer só testar? Grave um clipe seu de 30 a 60 segundos (fale uma frase, erre de propósito e repita) e mande com `/cortai`.
 
 Quer decidir cada passo? Peça "quero aprovar o corte", "abre o painel" ou use `/cortai manual`. O painel tem linha do tempo, forma de onda, ajuste do corte arrastando a borda e marcações de correção com a tecla `M`.
 
