@@ -39,7 +39,8 @@ clone and refuses to overwrite it. More in [`install.md`](install.md).
   [`NOTICE.md`](NOTICE.md).
 - **Measure, don't claim.** Run the verification tool for the area you touched (the table in
   the README's "Measured before delivery" section) on a real video and paste its output in the PR.
-  `/cortai demo` runs Phase 1 on the bundled sample clip if you have no footage at hand.
+  No footage at hand? Record a 30 to 60 second clip of yourself (say a sentence, fumble it on
+  purpose, repeat it) and run `/cortai` on it. The public repository does not ship a sample clip.
 - **Docs stay in sync.** A user-visible change gets a line in [`CHANGELOG.md`](CHANGELOG.md)
   (in Portuguese, under the next version's heading). A README change keeps the three languages
   (`README.md`, `README.pt-BR.md`, `README.es.md`) saying the same thing. The README banners come
