@@ -1,0 +1,62 @@
+name: Bug report
+description: Something in the skill, a helper or the installer does not work
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not attach your video: describe it instead (length, resolution, camera).
+        Security problems go through the **Security** tab ("Report a vulnerability"), not here.
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options:
+        - Claude Code
+        - Codex
+        - Gemini / Antigravity
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Cortaí version (in pyproject.toml or the release you installed) and agent version
+      placeholder: "Cortaí 2.5.2, Claude Code 2.1.x"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "macOS 15, Windows 11, Ubuntu 24.04"
+    validations:
+      required: true
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Where it failed
+      options:
+        - Install or update
+        - Phase 0 (script)
+        - Phase 1 (cut and grade)
+        - Phase 2 (Remotion visuals and audio)
+        - Phase 3 (post caption)
+        - Panel / preview
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command or message you used, what you expected and what happened instead
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error output
+      description: The error message or the last lines of the log
+      render: text

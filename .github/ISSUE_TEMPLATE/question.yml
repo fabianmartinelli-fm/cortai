@@ -1,0 +1,16 @@
+name: Question
+description: Ask how to do something with Cortaí
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you are trying to do, and what you already tried
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Agent, OS and Cortaí version
+      placeholder: "Claude Code, macOS 15, Cortaí 2.5.2"

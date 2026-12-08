@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/fabianmartinelli-fm/cortai/security/advisories/new
+    about: Report vulnerabilities privately, never in a public issue.
+  - name: Paid version and support
+    url: https://fabianmartinelli.com/en/cortai
+    about: Install done for you, automatic updates and e-mail support.

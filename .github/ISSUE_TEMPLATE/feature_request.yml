@@ -1,0 +1,25 @@
+name: Feature or effect request
+description: Suggest an improvement, a new effect or support for another agent
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve?
+      description: The kind of video and what you could not do
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you have in mind
+      description: A reference video or link helps
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Fit
+      options:
+        - label: It can run locally, with no account and no required API key
+        - label: I would like to implement it myself (see CONTRIBUTING.md)
