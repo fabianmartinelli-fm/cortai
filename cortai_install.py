@@ -622,7 +622,6 @@ def main() -> None:
     log("Reinicie o agente, abra uma sessão DENTRO da pasta onde estão os seus")
     log("vídeos (os arquivos gerados ficam ao lado deles) e use:")
     log()
-    log("  /cortai demo       ver um resultado sem gravar nada")
     log("  /cortai setup      criar o seu perfil: nicho, voz, @, CTA, cores e logo")
     log("  /cortai + vídeo    editar o seu primeiro vídeo (arraste os arquivos na mesma mensagem)")
     log()
