@@ -90,7 +90,7 @@ Open your agent **inside the folder that holds your videos** and use, in this or
 2. **`/cortai` + your videos** in the same message: drag the files in, paste the paths, point to a folder or send a link. One take or every take you recorded, in story order.
 3. Cortaí edits on its own and delivers `final.mp4` and the post copy. At the end it tells you what it chose, what it measured and what it could not check.
 
-Just want to try it? `/cortai demo` runs a quick test of the cut on a 30 to 60 second clip of yours.
+Just want to try it? Record a 30 to 60 second clip of yourself (say a sentence, fumble it on purpose, say it again) and send it with `/cortai`.
 
 Want to decide each step? Say "I want to approve the cut", "open the panel", or use `/cortai manual`. The panel has a timeline, a waveform, cut trimming by dragging the clip edge and correction markers on the `M` key.
 
