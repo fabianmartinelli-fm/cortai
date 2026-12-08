@@ -2,6 +2,13 @@
 
 A versão mais recente fica no topo. Cada item é o aviso que aparece ao atualizar.
 
+### Novidades da versão 2.5.3
+
+- Primeiro teste mais claro: o fim da instalação e o README agora indicam mandar
+  um vídeo seu de 30 a 60 segundos com /cortai (o /cortai demo saiu, porque não
+  vinha com o clipe de exemplo). Também chegou um guia para quem quer contribuir
+  com o projeto.
+
 ### Novidades da versão 2.5.2
 
 - Código aberto: qualquer pessoa instala com um comando, sem conta. Quem
