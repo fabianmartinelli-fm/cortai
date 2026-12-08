@@ -4,7 +4,7 @@
 
 **How I tested** (agent and version, OS, phase and command):
 
-**Verification output** (the tool for the area you touched, on a real video or `/cortai demo`):
+**Verification output** (the tool for the area you touched, on a real video, for example a 30 to 60 second clip of yourself):
 
 ```
 paste here
